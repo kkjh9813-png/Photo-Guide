@@ -17,9 +17,18 @@ final class DeleteTests: XCTestCase {
         let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for _ in 0..<40 {
             for place in [phone, app] {
+                // 처음 한 번 뜨는 사진 권한 창
+                for name in ["전체 접근 허용", "Allow Full Access"] where place.alerts.buttons[name].exists {
+                    print("CHECK 권한 창:", place.alerts.staticTexts.allElementsBoundByIndex.map(\.label))
+                    place.alerts.buttons[name].tap()
+                    Thread.sleep(forTimeInterval: 2)
+                }
                 for name in names {
                     let button = place.alerts.buttons[name]
-                    if button.exists { return button.tap() }
+                    if button.exists {
+                        print("CHECK 확인 창:", place.alerts.staticTexts.allElementsBoundByIndex.map(\.label), "->", name)
+                        return button.tap()
+                    }
                 }
             }
             Thread.sleep(forTimeInterval: 1)

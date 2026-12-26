@@ -65,11 +65,14 @@ jobs:
           if [ -f "$CARD" ]; then echo "CARD $(base64 -i "$CARD" | tr -d '\n' | fold -w 4000 | tr '\n' ' ')" | tr ' ' '\n' | sed 's/^/CARD:/'; fi # 설명 카드 화면. 눈으로 볼 때 쓴다
           grep -q "CHECK DONE 실패 0개" check.log
       - name: 갤러리와 함께 지우기 확인
+        if: ${{ !cancelled() }}
         run: |
           ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([x for v in json.load(sys.stdin)['devices'].values() for x in v][0]['udid'])")
+          xcrun simctl privacy "$ID" reset all com.photoguide.camera || true # 처음 설치한 폰처럼 권한 창부터 본다
+          xcrun simctl privacy "$ID" grant camera com.photoguide.camera || true
           xcodebuild test -project PhotoGuide.xcodeproj -scheme DeleteTests -destination "id=$ID" -derivedDataPath sim \
-            CODE_SIGNING_ALLOWED=NO > ui.log 2>&1 || { grep -E "error:|Failing|failed" ui.log | sort -u | head -30; exit 1; }
-          grep -E "Test Case.*passed" ui.log
+            CODE_SIGNING_ALLOWED=NO > ui.log 2>&1 || { grep -E "CHECK|error:|Failing|failed" ui.log | sort -u | head -40; exit 1; }
+          grep -E "CHECK|Test Case.*passed" ui.log
       - name: 맥에서 사람 인식 확인
         continue-on-error: true
         run: |

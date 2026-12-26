@@ -13,6 +13,7 @@ class Gallery {
     func save(_ files: [URL], done: @escaping ([String]?) -> Void) {
         // 함께 지우려면 읽기 권한이 필요하다. 거절하면 예전처럼 추가만 한다
         PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
+            Self.note("읽기 권한 \(status.rawValue)")
             if Self.open(status) { return self.write(files, done) }
             PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
                 if Self.open(status) { self.write(files, done) } else { DispatchQueue.main.async { done(nil) } }
@@ -28,7 +29,8 @@ class Gallery {
                 request.addResource(with: .photo, fileURL: file, options: nil)
                 ids.append(request.placeholderForCreatedAsset?.localIdentifier ?? "")
             }
-        }, completionHandler: { ok, _ in
+        }, completionHandler: { ok, error in
+            Self.note("저장 \(ok) \(error.map { "\($0)" } ?? "")")
             DispatchQueue.main.async { done(ok ? ids : nil) }
         })
     }
@@ -44,6 +46,7 @@ class Gallery {
             PHPhotoLibrary.shared().performChanges({
                 PHAssetChangeRequest.deleteAssets(found)
             }, completionHandler: { ok, error in
+                Self.note("삭제 \(ok) \(error.map { "\($0)" } ?? "")")
                 if ok { return answer(.done(missing: missing)) }
                 answer((error as? PHPhotosError)?.code == .userCancelled ? .cancelled : .failed)
             })
@@ -54,6 +57,12 @@ class Gallery {
         let options = PHFetchOptions()
         options.includeHiddenAssets = true
         return PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
+    }
+    /// 클라우드 점검 기록. 설치하는 앱에는 들어가지 않는다
+    private static func note(_ text: @autoclosure () -> String) {
+        #if DEBUG
+        print("CHECK 갤러리", text())
+        #endif
     }
     private static func open(_ status: PHAuthorizationStatus) -> Bool { status == .authorized || status == .limited }
 }

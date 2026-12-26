@@ -80,3 +80,14 @@
 ## 즉석 구도 7가지
 
 여백(네거티브 스페이스), 이끄는 선(리딩 라인), 삼분할, 삼각형, 액자, 대칭은 사용자가 이름을 들어 요청한 널리 알려진 구도 원칙이다. 특정 글에서 옮긴 문장은 없다. 자리를 고르는 점수(선은 삼분할 선에, 주제는 잘리지 않게, 선과 주제는 서로 반대쪽에, 대각선은 모서리에서 시작)는 이 원칙을 숫자로 바꾼 어림값이다(`brain/guide/compose.js`의 `best`).
+
+## 셀카 구도 16가지 (`brain/guide/selfie.js`)
+
+앞 카메라로 팔을 뻗어 찍는 상황에 맞춰 **원리만** 참고해 새로 썼다. 아래 글은 **검색 결과에 나온 요약만** 확인했다(2026-12-26). 표에 없는 것은 널리 알려진 촬영 상식이고, 각도와 얼굴 크기는 앱에 맞게 정한 어림값이다.
+
+| 앱의 구도와 조언 | 참고한 원리 | 출처 |
+| --- | --- | --- |
+| 살짝 위에서, 얼굴 돌리기, 렌즈 보기 | 눈보다 조금 높게 들기, 고개를 조금 돌리기, 화면이 아니라 렌즈 보기 | [Popular Science](https://www.popsci.com/story/diy/take-better-selfies/), [PureWow](https://www.purewow.com/beauty/how-to-look-better-in-selfies) |
+| 창가 빛 | 창문을 마주 보기, 부드러운 빛 | [Adorama](https://www.adorama.com/alc/how-to-take-a-good-selfie/), [Digital Trends](https://digitaltrends.com/photography/how-to-take-a-selfie) |
+| 삼분할, 배경과 함께 | 얼굴을 한쪽에 두고 배경 보여 주기 | [Insta360](https://www.insta360.com/blog/tips/8-tips-for-better-smartphone-selfies.html) |
+| "팔을 조금 더 뻗으세요" | 가까이서 찍으면 코가 커 보인다(약 30cm에서 코 밑이 약 30% 넓게 나옴) | [Rutgers 대학교](https://www.rutgers.edu/news/selfies-drive-self-image-and-may-lead-many-seek-plastic-surgery) |

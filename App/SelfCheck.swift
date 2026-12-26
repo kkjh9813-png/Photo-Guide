@@ -325,7 +325,7 @@ enum SelfCheck {
             return CGImageDestinationFinalize(target) ? out as Data : nil
         }
         // 원본 화소 기준으로 box(0~1, 왼쪽 위부터) 안만 가까운 깊이
-        func near(_ box: CGRect) -> Develop.Depth? {
+        func depthOf(_ box: CGRect) -> Develop.Depth? {
             var made: CVPixelBuffer?
             CVPixelBufferCreate(nil, 400, 300, kCVPixelFormatType_DisparityFloat16, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &made)
             guard let made else { return nil }
@@ -364,24 +364,34 @@ enum SelfCheck {
             log(Develop.finish(plain, ratio: .normal, depth: nil).data == plain, "4:3은 카메라가 준 사진 그대로")
             log(abs(long - 16 / 9) < 0.01 && square.size.width == square.size.height && wide.red(corner.0, corner.1) && square.red(corner.0, corner.1)
                 && (wide.size.width > wide.size.height) == (turn == 1 || turn == 3), "비율 자르기, 방향 \(turn): \(wide.size) \(square.size)")
-            guard let deep = near(CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)) else { log(false, "깊이 만들기"); continue }
+            guard let deep = depthOf(CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)) else { log(false, "깊이 만들기"); continue }
             let made = Develop.finish(plain, ratio: .normal, depth: deep)
             guard let before = look(plain), let after = look(made.data) else { log(false, "배경 흐림 열기"); continue }
             print("CHECK 배경 흐림 방향 \(turn) 됨 \(made.blurred) 크기 \(before.size)→\(after.size) 바탕 \(before.rough(0.5, 0.9))→\(after.rough(0.5, 0.9)) 가운데 \(before.rough(0.5, 0.5))→\(after.rough(0.5, 0.5))")
             log(made.blurred && after.size == before.size && after.red(corner.0, corner.1), "배경을 흐려도 크기와 방향이 그대로 \(turn)")
             log(after.rough(0.5, 0.9) < before.rough(0.5, 0.9) * 0.7 && after.rough(0.5, 0.5) > before.rough(0.5, 0.5) * 0.7, "바탕만 흐려지고 가운데는 또렷함 \(turn)")
         }
-        // 주인공이 왼쪽에 있을 때 어디에 초점이 맞는지
-        let left = CGRect(x: 0.05, y: 0.4, width: 0.25, height: 0.3)
-        if let plain = photo(1), let deep = near(left), let sharp = UIImage(data: plain)?.cgImage {
-            let filter = CIContext().depthBlurEffectFilter(for: CIImage(cgImage: sharp), disparityImage: CIImage(cvPixelBuffer: deep.map), portraitEffectsMatte: nil, orientation: .up, options: nil)
-            print("CHECK 흐림 설정", filter?.inputKeys.filter { !$0.contains("Image") }.map { "\($0)=\(String(describing: filter?.value(forKey: $0)).prefix(50))" } ?? [])
-            let far = CGRect(x: 0.7, y: 0.4, width: 0.2, height: 0.2)
-            func big(_ r: CGRect) -> CGRect { CGRect(x: r.minX * 1600, y: r.minY * 1200, width: r.width * 1600, height: r.height * 1200) }
-            for (name, focus) in [("없음", nil), ("0~1 가까운 곳", left), ("0~1 먼 곳", far), ("화소 가까운 곳", big(left)), ("화소 먼 곳", big(far))] as [(String, CGRect?)] {
-                guard let out = Develop.soften(sharp, deep, 1, focus: focus), let seen = look(UIImage(cgImage: out).jpegData(compressionQuality: 1) ?? Data()) else { print("CHECK 초점", name, "실패"); continue }
-                print("CHECK 초점 \(name): 가까운 곳 \(seen.rough(0.17, 0.55)) 먼 곳 \(seen.rough(0.8, 0.5))")
+        // 주인공이 가운데가 아니어도 주인공은 또렷하고 바탕은 흐린지. 위아래와 네 방향을 모두 본다
+        for turn in [1, 3, 6, 8] {
+            for (name, box, near, far) in [("왼쪽 위", CGRect(x: 0.2, y: 0.12, width: 0.2, height: 0.25), CGPoint(x: 0.3, y: 0.245), CGPoint(x: 0.7, y: 0.75)),
+                                           ("오른쪽 아래", CGRect(x: 0.6, y: 0.62, width: 0.2, height: 0.25), CGPoint(x: 0.7, y: 0.745), CGPoint(x: 0.3, y: 0.4))] {
+                guard let plain = photo(turn), let deep = depthOf(box), let seen = look(Develop.finish(plain, ratio: .normal, depth: deep).data) else { log(false, "주인공 초점"); continue }
+                // 원본 화소의 자리를 보이는 방향의 자리로 옮긴다
+                func spin(_ p: CGPoint) -> CGPoint { turn == 3 ? CGPoint(x: 1 - p.x, y: 1 - p.y) : turn == 6 ? CGPoint(x: 1 - p.y, y: p.x) : turn == 8 ? CGPoint(x: p.y, y: 1 - p.x) : p }
+                let a = spin(near), b = spin(far), sharp = seen.rough(a.x, a.y), soft = seen.rough(b.x, b.y)
+                log(sharp > 17 && soft < 12, "주인공이 \(name), 방향 \(turn): 주인공 \(sharp) 바탕 \(soft)")
             }
+        }
+        // 사람 자리를 알면 더 가까운 물건이 있어도 사람에게 맞춘다
+        var mask: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 400, 300, kCVPixelFormatType_OneComponent8, nil, &mask)
+        if let mask, let deep = depthOf(CGRect(x: 0.6, y: 0.62, width: 0.2, height: 0.25)) {
+            CVPixelBufferLockBaseAddress(mask, [])
+            let row = CVPixelBufferGetBytesPerRow(mask), cell = CVPixelBufferGetBaseAddress(mask)!.assumingMemoryBound(to: UInt8.self)
+            for y in 0..<300 { for x in 0..<400 { cell[y * row + x] = (80..<160).contains(x) && (60..<200).contains(y) ? 255 : 0 } }
+            CVPixelBufferUnlockBaseAddress(mask, [])
+            let spot = Develop.subject(Develop.Depth(map: deep.map, person: mask)) ?? .zero
+            log(CGRect(x: 0.2, y: 0.33, width: 0.2, height: 0.47).insetBy(dx: -0.01, dy: -0.01).contains(spot), "사람에게 초점: \(spot)")
         }
     }
 

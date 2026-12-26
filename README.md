@@ -40,9 +40,9 @@ node --test tests/*.mjs
 
 GitHub에 올리면 다음을 자동으로 확인한다.
 
-1. 구도 판단 검사 74개
+1. 구도 판단 검사 85개
 2. 아이폰용 빌드와 설치 파일(IPA) 만들기
-3. 가상 아이폰 17에서 앱을 켜 화면 배치, 사진 보관, 인식 점검
+3. 가상 아이폰 17에서 앱을 켜 화면 배치, 안내 돌리기, 비율, 배경 흐림, 사진 보관, 인식 점검
 4. 맥에서 사람 관절과 얼굴 인식 결과 출력
 
 카메라 촬영, 초점, 줌, 카메라 컨트롤 버튼, 기울기는 실제 아이폰에서만 확인할 수 있다.
@@ -81,7 +81,10 @@ GitHub에 올리면 자동으로 빌드한다. 올리지 않고 다시 만들려
 | --- | --- |
 | 줌 버튼, 최대 배율, 살펴보는 간격 | `App/Config.swift` |
 | 카메라, 초점, 밝기, 촬영, 카메라 컨트롤 버튼의 줌 | `App/Camera/Camera.swift` |
-| 화면 배치, 손동작, 버튼으로 촬영 | `App/Screen/CameraController.swift` |
+| 인물사진 배경 흐림, 비율대로 자르기 | `App/Camera/Develop.swift`, 비율은 `Ratio.swift` |
+| 왼쪽 위 설정 메뉴 (격자, 구도 안내, 인물사진, 플래시, 비율) | `App/Screen/QuickMenu.swift` |
+| 연속 촬영 간격과 최대 장수 | `App/Config.swift`의 `burst…` |
+| 화면 배치, 폰을 돌릴 때 안내 돌리기, 손동작, 버튼으로 촬영 | `App/Screen/CameraController.swift` |
 | 줌 줄, 구도 줄, 안내 문구 모양, 초점 네모, 셔터, 예시 카드 | `App/Screen/` 의 각 파일 |
 | 사진 보관, 사진 앱에 저장 | `App/Album/AlbumStore.swift` |
 | 갤러리와 함께 지우기, 사진 권한 | `App/Album/Gallery.swift`, 권한 문구는 `project.yml` |
@@ -93,17 +96,18 @@ GitHub에 올리면 자동으로 빌드한다. 올리지 않고 다시 만들려
 | 왼쪽 위 예시 카드의 설명과 제안 | 내용은 `brain/guide/ideas.js`, 모양은 `App/Screen/ExampleView.swift`, `ExampleCard.swift` |
 | 즉석 구도 (선, 여백, 대칭 등으로 만들기) | 만드는 규칙과 문구는 `brain/guide/compose.js`, 화면에서 찾기는 `brain/detect/scan.js` |
 | 눈에 띄는 주제 찾기 | `brain/detect/star.js` |
+| 셀카 구도 16가지 | `brain/guide/selfie.js` |
 | 스냅 구도 7가지 | `brain/guide/snap.js` |
 | 사진가 조언의 기준과 문구 | `brain/guide/coach.js` |
 | 예시 그림 제목과 설명 | `brain/guide/examples.js` |
 | 위쪽 장면·구도 메뉴 | `App/Screen/SceneMenu.swift`, 이름은 `brain/guide/index.js`와 각 장면 파일의 `modes` |
-| 자동에서 구도를 권하는 순서 | 각 장면 파일의 `autoList`, `brain/guide/auto.js` |
+| 자동에서 가장 어울리는 구도 고르기 | 후보는 각 장면 파일의 `autoList`, 점수와 바꾸는 기준은 `brain/guide/auto.js` |
 | 실내 구도 | `brain/guide/room.js` |
 | 실내와 바깥 구분 | `brain/detect/place.js`, `decide.js` |
 | 장면 자동 인식 | `brain/detect/decide.js`, `scene.js` |
 | 화살표, 구도선, 테두리 모양 | `brain/draw.js` |
 | 앱 이름, 버전, 권한 문구 | `project.yml` |
-| 예시 그림 | `tools/art/make.py`, `tools/art/stories.py` |
+| 예시 그림 | `tools/art/make.py`, `tools/art/stories.py`, `tools/art/selfie.py` |
 | 아이콘 | `tools/icon/icon.svg`, `tools/icon/make.py` |
 | 물건 인식 모델 | `tools/model/to_ml.py` |
 

@@ -1,15 +1,31 @@
 // 건물: 세로선 기울기 → 꼭대기 여백 → 좌우 위치
-import { side, turn, move, phone, done } from './common.js';
+import { side, turn, move, phone, done, ask, needTele, needWide } from './common.js';
 export const modes = {
   auto: { name: '자동' },
   center: { name: '건물 중앙' },
   thirds: { name: '건물 삼분할' },
   alley: { name: '골목' },
+  detail: { name: '부분 확대' },
+  wide: { name: '넓게' },
+  up: { name: '올려다보기' },
 };
-export function advise(f, mode, tap, st) {
+export const autoList = () => ['auto', 'detail', 'wide', 'up'];
+const TIP = {
+  detail: '창문이나 간판 하나만 크게 담으면 색다른 사진이 돼요',
+  wide: '0.5배는 가까이 서도 건물과 거리가 함께 담겨요',
+  up: '바로 아래에서 올려다보면 건물이 하늘로 솟아 보여요',
+};
+export function advise(f, mode, tap, st, x) {
   const s = st.ok ? 1.6 : 1,
     t = f.top,
     o = { ok: false, tip: '', boxes: [], pairs: [], lines: [], zoom: null };
+  o.tip = TIP[mode] || '';
+  if (mode === 'detail' && needTele(x, st)) return ask(o, '2~3배로 확대해 한 부분만 크게 담아보세요', 2);
+  if (mode === 'wide' && needWide(x)) return ask(o, '0.5배로 바꿔 거리까지 넓게 담아보세요', 0.5);
+  if (mode === 'up') { // 올려다보면 선이 모이는 것이 자연스러워 기울기는 보지 않는다
+    if (x?.down != null && x.down > (st.ok ? -30 : -35)) return ask(o, '건물 가까이에서 폰을 하늘 쪽으로 더 올려보세요');
+    return done(o);
+  }
   const leanTip =
     Math.abs(f.lean) > 18 ? '올려다봐서 건물이 위로 모여 보여요. 폰을 세우고 뒤로 물러나면 반듯해져요' : '';
   if (f.roll !== null) {
@@ -34,6 +50,7 @@ export function advise(f, mode, tap, st) {
     o.tip = leanTip || '폰을 가슴 높이로 들면 길이 더 깊어 보여요';
     return move(o, p.t.x - p.a.x, p.t.y - p.a.y, 0.05 * s, 0.08 * s) ? o : done(o);
   }
+  if (mode === 'detail' && !tap) return { ...o, raw: true, text: '창문이나 간판을 화면에서 톡 눌러주세요' };
   if (!tap && !t)
     return {
       ...o,
@@ -47,7 +64,7 @@ export function advise(f, mode, tap, st) {
   const a = tap ? { x: tap.x, y: tap.y } : { x: t.cx, y: t.top },
     ty = tap ? a.y : Math.max(0.08, Math.min(0.3, a.y));
   o.pairs.push({ a, t: { x: mid ? 0.5 : side(st, a.x), y: ty } });
-  o.tip = leanTip || (mid ? '좌우 대칭을 맞추면 건물이 웅장해 보여요' : '반대쪽에 거리나 하늘을 남겨보세요');
+  o.tip = TIP[mode] || leanTip || (mid ? '좌우 대칭을 맞추면 건물이 웅장해 보여요' : '반대쪽에 거리나 하늘을 남겨보세요');
   if (!tap && t.top < 0.03) {
     phone(o, 0, 0.12 - t.top, '건물 꼭대기가 잘리지 않게 폰을 위로');
     return o;

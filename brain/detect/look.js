@@ -7,8 +7,10 @@ import * as cafeGuide from '../guide/cafe.js';
 import * as landGuide from '../guide/landscape.js';
 import * as cityGuide from '../guide/building.js';
 import * as freeGuide from '../guide/free.js';
+import { nextAuto } from '../guide/auto.js';
+import { ask } from '../guide/common.js';
 import { mark, follow } from './lines.js';
-const { measure, pickMode } = personGuide,
+const { measure } = personGuide,
   { THINGS, tidy } = cafeGuide;
 let smooth = null,
   held = null,
@@ -58,21 +60,17 @@ function person(l, now) {
     };
   }
   lost = 0;
-  smooth = m = ease(smooth, m, ['top', 'bottom', 'h', 'left', 'right', 'cx', 'eyeY', 'turn']);
+  smooth = m = ease(smooth, m, ['top', 'bottom', 'h', 'left', 'right', 'cx', 'eyeY', 'turn', 'head']);
   let use = S.mode;
   if (S.mode === 'auto') {
-    const p = pickMode(m);
+    const p = nextAuto(personGuide.autoList(m));
     if (!S.autoMode || S.view === 'still') {
-      if (S.autoMode !== p) {
-        S.autoMode = p;
-        
-      }
+      S.autoMode = p;
     } else if (p === S.autoMode) autoSince = now;
     else if (now - autoSince > 1500) {
       S.autoMode = p;
       S.st = {};
       autoSince = now;
-      
     }
     use = S.autoMode;
   }
@@ -81,6 +79,14 @@ function person(l, now) {
   if (snapGuide.SNAP[use]) return { ...snapGuide.advise(m, use, zoom, S.st, S, MORE['person-' + use][0]), use };
   const a = personGuide.advise(m, use, zoom, S.st);
   return { ...a, use, boxes: [m], pairs: [{ a: a.anchor, t: a.target }], lines: [] };
+}
+// 줌과 폰 각도. 이미 찍은 사진에서는 모른다
+const known = () => (S.view === 'live' ? { zoom: S.zoom, low: S.low, down: S.down } : null);
+// 자동에서 다른 구도를 권하는 중이면 그 구도를 쓴다
+function pickAuto(list) {
+  if (S.mode !== 'auto') return S.mode;
+  nextAuto(list, true);
+  return (S.autoMode = S.hold) || 'auto';
 }
 function cafe(res) {
   const D = tidy(res.filter((d) => THINGS[d.key]).map((d) => ({ ...d, name: THINGS[d.key] })));
@@ -127,7 +133,7 @@ function cafe(res) {
         ),
     ),
   ];
-  return cafeGuide.advise(all, S.mode, S.view === 'live' ? S.zoom : 1, S.st);
+  return cafeGuide.advise(all, pickAuto(cafeGuide.autoList(all.length)), S.view === 'live' ? S.zoom : 1, S.st, known());
 }
 function outdoors(f) {
   if (S.view === 'live') {
@@ -154,9 +160,12 @@ function outdoors(f) {
       held.lean = f.lean;
     } else held.roll = held.lean = null;
   }
-  return S.scene === 'free'
-    ? freeGuide.advise(f, S.mode, S.marks[0], S.st)
-    : (S.scene === 'city' ? cityGuide : landGuide).advise(f, S.mode, S.marks[0], S.st);
+  const guide = { free: freeGuide, city: cityGuide, land: landGuide }[S.scene],
+    mode = pickAuto(guide.autoList()),
+    a = guide.advise(f, mode, S.marks[0], S.st, known());
+  // 확대 구도 다음에 넓은 구도를 권할 때는 줌부터 되돌린다
+  if (S.hold && ['sky', 'ground'].includes(mode) && S.zoom > 1.5) ask(Object.assign(a, { raw: false, ok: false }), '1배로 되돌려 넓게 담아보세요', 1);
+  return mode === S.mode ? a : { ...a, use: mode };
 }
 // got: { body, things, city, land } 가운데 이번에 살펴본 것
 export function look(got, now) {

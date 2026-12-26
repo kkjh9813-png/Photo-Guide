@@ -25,8 +25,10 @@ final class CameraController: UIViewController {
     private let wipe = UIButton(type: .custom)
     private let example = ExampleView()
     private let lockLabel = PillLabel()
+    private let sceneMenu = SceneMenu()
 
     private var zoom: CGFloat = 1
+    private var low: CGFloat = 1 // 가장 넓은 배율
     private var pinchStart: CGFloat = 1
     private var dragStart: (y: CGFloat, bias: Float)?
     private var guiding = true
@@ -66,7 +68,7 @@ final class CameraController: UIViewController {
         flash.alpha = 0
         flash.isUserInteractionEnabled = false
         for item in [drawing, focusBox, flash, message, zoomBar, wipe, example] as [UIView] { stage.addSubview(item) }
-        for item in [stage, modeBar, thumb, shutter, flip, guideButton, lockLabel, pick, count] as [UIView] { view.addSubview(item) }
+        for item in [stage, modeBar, thumb, shutter, flip, guideButton, sceneMenu, lockLabel, pick, count] as [UIView] { view.addSubview(item) }
 
         thumb.frame.size = CGSize(width: 48, height: 48)
         thumb.backgroundColor = UIColor(white: 0.17, alpha: 1)
@@ -104,7 +106,8 @@ final class CameraController: UIViewController {
             stage.frame = CGRect(x: 0, y: top, width: size.width, height: height)
             guideButton.center = CGPoint(x: 34, y: top - 24)
             pick.center = CGPoint(x: size.width - 34, y: top - 24)
-            place(lockLabel, CGPoint(x: size.width / 2, y: top - 24))
+            place(sceneMenu, CGPoint(x: size.width / 2, y: top - 24), width: size.width - 124)
+            place(lockLabel, CGPoint(x: size.width / 2, y: top + 64))
             let end = size.height - max(safe.bottom, 8)
             panel = CGRect(x: 0, y: stage.frame.maxY, width: size.width, height: end - stage.frame.maxY)
             modeBar.frame = CGRect(x: 0, y: panel.minY + 4, width: panel.width, height: 40)
@@ -115,7 +118,8 @@ final class CameraController: UIViewController {
             panel = CGRect(x: stage.frame.maxX, y: 0, width: size.width - safe.right - stage.frame.maxX, height: size.height)
             guideButton.center = CGPoint(x: panel.minX + 34, y: 36)
             pick.center = CGPoint(x: panel.maxX - 34, y: 36)
-            place(lockLabel, CGPoint(x: panel.midX, y: 78))
+            place(sceneMenu, CGPoint(x: panel.midX, y: 84), width: panel.width - 16)
+            place(lockLabel, CGPoint(x: panel.midX, y: 124))
             modeBar.frame = CGRect(x: panel.minX, y: size.height - 64, width: panel.width, height: 40)
         }
         let gap = min(panel.width * 0.34, 135)
@@ -130,8 +134,9 @@ final class CameraController: UIViewController {
         if !showingAlbum { guide.setSize(stage.bounds.size) }
     }
 
-    private func place(_ item: UIView, _ center: CGPoint) {
-        item.bounds.size = item.sizeThatFits(CGSize(width: 220, height: 60))
+    private func place(_ item: UIView, _ center: CGPoint, width: CGFloat = 220) {
+        let fit = item.sizeThatFits(CGSize(width: width, height: 60))
+        item.bounds.size = CGSize(width: min(fit.width, width), height: fit.height)
         item.center = center
     }
 
@@ -170,7 +175,8 @@ final class CameraController: UIViewController {
             guard let self else { return }
             self.zoom = zoom
             self.zoomBar.update(zoom: zoom, low: range.lowerBound)
-            self.guide.setZoom(zoom, moving: self.pinching)
+            self.low = range.lowerBound
+            self.guide.setZoom(zoom, low: self.low, moving: self.pinching)
             self.layoutStage()
         }
         camera.onSceneMoved = { [weak self] in
@@ -185,6 +191,7 @@ final class CameraController: UIViewController {
         camera.onPhoto = { [weak self] data in
             guard let self else { return }
             self.shotCount += 1
+            self.guide.shot()
             self.guide.checkShot(data, number: self.shotCount)
             self.keep(data)
         }
@@ -194,6 +201,14 @@ final class CameraController: UIViewController {
         zoomBar.onSlide = { [weak self] value, ended in
             self?.pinching = !ended
             self?.camera.zoom(to: value, smooth: false)
+        }
+        guide.menu { [weak self] in self?.sceneMenu.fill($0) }
+        sceneMenu.onPick = { [weak self] scene, mode in
+            guard let self else { return }
+            self.sceneMenu.update(scene: scene, mode: mode)
+            self.picking = Date() // 바로 앞 화면의 늦은 답이 메뉴를 되돌리지 않게 한다
+            self.guide.pick(scene, mode)
+            if !self.guiding { self.toggleGuide() }
         }
         modeBar.onPick = { [weak self] key in self?.guide.mode(key) }
         shutter.addAction(UIAction { [weak self] _ in self?.shoot() }, for: .touchUpInside)
@@ -208,9 +223,10 @@ final class CameraController: UIViewController {
     }
 
     private var scene = "free"
+    private var picking = Date.distantPast
     private var shotCount = 0
     private var pinching = false {
-        didSet { if pinching != oldValue { guide.setZoom(zoom, moving: pinching) } }
+        didSet { if pinching != oldValue { guide.setZoom(zoom, low: low, moving: pinching) } }
     }
 
     private func show(_ advice: Brain.Advice) {
@@ -221,6 +237,9 @@ final class CameraController: UIViewController {
         example.update(advice.example, visible: guiding && advice.settled)
         shutter.good = advice.ok
         modeBar.update(advice.modes)
+        if Date().timeIntervalSince(picking) > 0.5 {
+            sceneMenu.update(scene: advice.picked, mode: advice.picked.isEmpty ? "auto" : advice.modes.first(where: \.on)?.key ?? "auto")
+        }
         zoomBar.suggest(CGFloat(advice.zoom))
         wipe.isHidden = !(advice.marked && guiding)
         layoutStage()

@@ -4,8 +4,13 @@ export const S = {
   scene: 'free', // person · cafe · land · city · free
   settled: false, // 장면을 한 번이라도 정했는지
   mode: 'auto',
+  picked: null, // 메뉴에서 직접 고른 장면. 없으면 자동 인식
+  pickedMode: 'auto',
+  used: [], // 자동에서 이미 권한 구도
+  hold: null, // 자동에서 지금 권하는 다른 구도
   autoMode: null,
   zoom: 1,
+  low: 1, // 가장 넓게 볼 수 있는 배율 (초광각이 있으면 0.5)
   zooming: false,
   guide: true,
   ar: 0.75, // 화면 가로 ÷ 세로

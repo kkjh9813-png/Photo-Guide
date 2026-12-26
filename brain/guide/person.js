@@ -38,10 +38,16 @@ export function measure(l, ar = 0.75) {
     cx: seen(l[23]) || seen(l[24]) ? (sh.x + hip.x) / 2 : sh.x,
     eyeY: (l[2].y + l[5].y) / 2,
     turn,
+    head: neck, // 코에서 어깨까지. 얼굴이 얼마나 크게 보이는지 잴 때 쓴다
     kneeCut: !full && [25, 26].some((i) => l[i].y > 0.95 && l[i].y < 1.06),
   };
 }
-export const pickMode = (m) => (m.full ? (m.h < 0.45 ? 'bg' : 'full') : 'thirds');
+export const pickMode = (m) => (m.full ? (m.h < 0.45 ? 'bg' : 'full') : m.head > 0.27 ? 'close' : 'thirds');
+// 자동에서 차례로 권할 구도. 첫 번째가 지금 화면에 가장 어울리는 것
+export const autoList = (m) => [
+  pickMode(m),
+  ...(m.full ? (m.h < 0.45 ? ['line', 'back', 'full', 'low'] : ['low', 'back', 'bg', 'close', 'dutch']) : ['close', 'center', 'gaze', 'high', 'thirds']),
+];
 
 // st: 직전 상태(흔들림 방지용) {side, ok}
 export function advise(m, mode, zoom, st) {

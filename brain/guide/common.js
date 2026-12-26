@@ -45,6 +45,18 @@ export function step(o, dir, text, ratio) {
   o.act = { type: 'step', dir, ratio };
   return o;
 }
+// 줌이나 폰 각도부터 바꾸게 할 때. 화살표 없이 문구와 추천 줌만 보인다
+export function ask(o, text, zoom = null) {
+  o.text = text;
+  o.act = null;
+  o.zoom = zoom;
+  return o;
+}
+// x: { zoom, low, down }. 사진 보기에서는 모르므로 null이고 그때는 통과시킨다
+export const needTele = (x, st) => !!x && x.zoom < (st.ok ? 1.8 : 1.9);
+export const needWide = (x) => !!x && x.low <= 0.6 && x.zoom > 0.7; // 초광각이 없으면 권하지 않는다
+export const TOP = 80; // 바로 위에서 찍는 것으로 보는 각도
+export const needTop = (x, st) => x?.down != null && x.down < TOP - (st.ok ? 4 : 0);
 export const done = (o) => {
   o.ok = true;
   o.act = null;

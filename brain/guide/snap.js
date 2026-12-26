@@ -1,14 +1,19 @@
 // 스냅 사진 구도. 사진가들이 자주 쓰는 구도를 폰이 재면서 안내한다 (출처: docs/advice-sources.md)
-// size: 사람 키가 화면에서 차지할 비율 · at: 기준점(eye 눈, mid 가운데, feet 발) · x, y: 놓을 자리 (x가 없으면 삼분할선)
+// size: 사람 키가 화면에서 차지할 비율 (by가 head면 코에서 어깨까지) · at: 기준점(eye 눈, mid 가운데, feet 발) · x, y: 놓을 자리 (x가 없으면 삼분할선)
 import { move, phone, step, turn, done, betterZoom } from './common.js';
 export const SNAP = {
   gaze: { name: '시선 여백', size: [0.5, 0.92], at: 'eye', y: 1 / 3 },
   frame: { name: '액자', size: [0.35, 0.62], at: 'mid', x: 0.5, y: 0.56 },
   line: { name: '길 따라', size: [0.24, 0.45], at: 'mid', x: 0.5, y: 0.64 },
-  low: { name: '로우앵글', size: [0.6, 0.84], at: 'feet', x: 0.5, y: 0.9, full: true, down: [-30, -4] },
+  low: { name: '로우앵글', size: [0.6, 0.84], at: 'feet', x: 0.5, y: 0.9, full: true, down: [-30, -4],
+    say: ['너무 올려다보고 있어요. 폰을 조금 세우세요', '폰을 무릎 높이로 낮추고 살짝 올려다보세요'] },
   flow: { name: '소품과 함께', size: [0.38, 0.82], at: 'eye', y: 0.36 },
   sil: { name: '실루엣', size: [0.35, 0.85], at: 'mid', y: 0.58 },
   dutch: { name: '기울이기', size: [0.45, 0.9], at: 'mid', x: 0.5, y: 0.55, tilt: [7, 17] },
+  close: { name: '클로즈업', size: [0.24, 0.42], by: 'head', at: 'eye', x: 0.5, y: 0.4, near: '2배로 확대하거나 한 걸음 다가가세요' },
+  high: { name: '하이앵글', size: [0.45, 1], at: 'eye', x: 0.5, y: 0.36, down: [18, 60],
+    say: ['폰을 머리 위로 들고 살짝 내려다보세요', '너무 내려다보고 있어요. 폰을 조금 세우세요'] },
+  back: { name: '뒷모습', size: [0.35, 0.8], at: 'mid', x: 0.5, y: 0.58 },
 };
 // 인물과 함께 담기 좋은 물건
 export const PROPS = {
@@ -26,6 +31,7 @@ export function advise(m, key, zoom, st, x, first) {
   const M = SNAP[key],
     slack = st.ok ? 0.035 : 0,
     [lo, hi] = M.size,
+    big = M.by === 'head' ? m.head : m.h,
     want = (lo + hi) / 2,
     mid = (m.top + m.bottom) / 2,
     ay = { eye: m.eyeY, mid, feet: m.bottom }[M.at];
@@ -35,24 +41,24 @@ export function advise(m, key, zoom, st, x, first) {
     anchor = { x: m.cx, y: ay },
     o = { anchor, target, ok: false, tip: first, zoom: null, boxes: [m], pairs: [{ a: anchor, t: target }], lines: [] };
   const sized = (dir, text, known = true) => {
-    o.zoom = betterZoom(zoom, dir, known ? m.h / want : 1.5);
-    return step(o, dir < 0 ? 'back' : 'near', text, known && m.h / want);
+    o.zoom = betterZoom(zoom, dir, known ? big / want : 1.5);
+    return step(o, dir < 0 ? 'back' : 'near', text, known && big / want);
   };
   // 폰 자세부터
   if (M.down && x.down !== null) {
-    if (x.down > M.down[1] + (st.ok ? 2 : 0)) return say(o, '폰을 무릎 높이로 낮추고 살짝 올려다보세요');
-    if (x.down < M.down[0]) return say(o, '너무 올려다보고 있어요. 폰을 조금 세우세요');
+    if (x.down > M.down[1] + (st.ok ? 2 : 0)) return say(o, M.say[1]);
+    if (x.down < M.down[0] - (st.ok ? 2 : 0)) return say(o, M.say[0]);
   }
   // 거리와 위치
   if (M.full && !m.full) return sized(-1, '발끝까지 나오게 뒤로 물러나세요', false);
-  if (m.h > hi + slack) return sized(-1, '한 걸음 뒤로 물러나세요');
+  if (big > hi + slack) return sized(-1, '한 걸음 뒤로 물러나세요');
   if (m.top < 0.01 && M.at !== 'eye') {
     phone(o, 0, 0.12 - m.top);
     return o;
   }
-  if (m.h < lo - slack) {
-    if (move(o, 0.5 - m.cx, 0.5 - mid, 0.14, 0.14)) return o;
-    return sized(1, '한 걸음 다가가세요');
+  if (big < lo - slack * (M.by ? 0.5 : 1)) {
+    if (move(o, 0.5 - m.cx, 0.5 - (M.by ? m.eyeY : mid), M.by ? 0.2 : 0.14, M.by ? 0.2 : 0.14)) return o;
+    return sized(1, (zoom < 1.8 && M.near) || '한 걸음 다가가세요');
   }
   if (M.tilt && x.roll !== null) {
     if (!st.lean) st.lean = x.roll < -3 ? -1 : 1;

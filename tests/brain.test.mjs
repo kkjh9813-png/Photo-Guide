@@ -22,14 +22,14 @@ const sea = (w, h, at, deg = 0) => {
 const flat = (w, h) => new Uint8Array(w * h * 4).fill(120);
 // 무늬가 있는 그림. 누른 곳을 따라가려면 무늬가 필요하다
 const rough = (w, h) => new Uint8Array(w * h * 4).map((_, i) => ((Math.floor((i >> 2) / w / 7) * 37 + Math.floor(((i >> 2) % w) / 7) * 53) % 97) + 60);
-function run({ pose = null, things = [], city = flat(180, 240), land = flat(120, 160), scene = '', view = 'live', n = 25, before, down, roll, mode, faces, zoom = 1, start = 1000 }) {
-  B.begin(view, scene);
+function run({ pose = null, things = [], city = flat(180, 240), land = flat(120, 160), scene = '', view = 'live', n = 25, before, down, roll, mode, faces, zoom = 1, low = 0.5, start = 1000, keep }) {
+  if (!keep) B.begin(view, scene);
   before?.();
   let out;
   for (let i = 0; i < n; i++) {
     if (mode && i === n - 15) B.mode(mode);
     const p = JSON.parse(B.plan());
-    const q = { now: start + i * 100, ar: 0.75, W: 402, H: 536, zoom, zooming: false, guide: true, poseDone: p.pose, down, roll, faces: p.face || (p.pose && !pose) ? faces : undefined,
+    const q = { now: start + i * 100, ar: 0.75, W: 402, H: 536, zoom, low, zooming: false, guide: true, poseDone: p.pose, down, roll, faces: p.face || (p.pose && !pose) ? faces : undefined,
       pose: p.pose ? pose : undefined, things: p.things ? things : undefined, city: [180, 240], land: [120, 160] };
     out = JSON.parse(B.step(JSON.stringify(q), p.city ? city : null, p.land ? land : null));
   }
@@ -107,7 +107,7 @@ test('찍기 전에도 어두우면 알려 준다', () => assert.match(run({ lan
 test('밝으면 빛 안내가 없다', () => assert.equal(run({}).light, ''));
 test('예시 그림이 모두 있다', () => {
   const keys = [...read('brain/guide/examples.js').matchAll(/^  '([a-z]+-[a-z]+)':/gm)].map((m) => m[1]);
-  assert.equal(keys.length, 23);
+  assert.equal(keys.length, 37);
   for (const k of keys) assert.ok(fs.existsSync(new URL(`../App/Assets.xcassets/Examples/${k}.imageset/${k}.png`, import.meta.url)), k);
   assert.equal(run({ things: [cup(0.3, 0.05, 0.4, 0.4)] }).example.key, 'cafe-center');
   assert.equal(run({ pose: joints(0.3, 0.1, 0.8) }).example.key, 'person-full');
@@ -139,11 +139,11 @@ test('고칠 점이 없으면 조언이 돌아가며 바뀐다', () => {
 });
 test('조언의 첫 줄이 기본 도움말과 같다', () => {
   const guides = ['person', 'cafe', 'landscape', 'building', 'free'].map((n) => read(`brain/guide/${n}.js`)).join();
-  const snaps = ['gaze', 'frame', 'line', 'low', 'flow', 'sil', 'dutch']; // 스냅 구도는 첫 줄을 그대로 가져다 쓴다
+  const snaps = ['gaze', 'frame', 'line', 'low', 'flow', 'sil', 'dutch', 'close', 'high', 'back']; // 스냅 구도는 첫 줄을 그대로 가져다 쓴다
   const body = read('brain/guide/coach.js').split('export const MORE')[1];
   const first = [...body.matchAll(/^  '([a-z-]+)': \[\n    '([^']+)'/gm)];
-  assert.equal(first.length, 23);
-  for (const [, k, t] of first) if (!snaps.includes(k.split('-')[1])) assert.ok(guides.includes(`'${t}'`), k + ': ' + t);
+  assert.equal(first.length, 37);
+  for (const [, k, t] of first) if (!(k.startsWith('person-') && snaps.includes(k.split('-')[1]))) assert.ok(guides.includes(`'${t}'`), k + ': ' + t);
 });
 
 // 스냅 구도
@@ -203,4 +203,108 @@ test('관절을 못 찾아도 얼굴이 크면 인물로 안내한다', () => {
   assert.equal(o.scene, 'person');
   assert.equal(o.example.key, 'person-thirds');
   assert.notEqual(run({ faces: [[0.4, 0.4, 0.05, 0.04, 0.3, 0.3, 0]] }).scene, 'person'); // 멀리 있는 작은 얼굴
+});
+
+// 위쪽 메뉴와 확대·각도 구도
+const pick = (scene, mode, more) => {
+  const o = run({ before: () => B.pick(scene, mode), ...more });
+  B.pick('', '');
+  return o;
+};
+test('메뉴의 모든 구도에 예시 그림과 조언이 있다', () => {
+  const menu = JSON.parse(B.menu()), coach = read('brain/guide/coach.js'), ex = read('brain/guide/examples.js');
+  assert.deepEqual(menu.map((s) => s.name), ['인물', '풍경', '도시·건물', '카페', '일반']);
+  for (const s of menu)
+    for (const m of s.modes)
+      if (m.key !== 'auto') for (const f of [coach, ex]) assert.ok(f.includes(`'${s.key}-${m.key}': [`), s.key + '-' + m.key);
+});
+test('메뉴에서 고른 장면은 다른 것이 보여도 유지된다', () => {
+  const o = pick('land', 'sky', { pose: joints(0.5, 0.1, 0.8), land: sea(120, 160, 0.4) });
+  assert.equal(o.scene, 'land');
+  assert.equal(o.picked, 'land');
+  assert.equal(o.modes.find((m) => m.on).key, 'sky');
+  const back = run({ pose: joints(0.3, 0.1, 0.8) }); // 자동으로 되돌린 뒤
+  assert.equal(back.scene, 'person');
+  assert.equal(back.picked, '');
+});
+test('앨범에 다녀와도 고른 구도가 남고, 앨범에서 바꾼 것은 섞이지 않는다', () => {
+  B.pick('cafe', 'close');
+  run({ view: 'still', n: 1, things: [cup(0.3, 0.05, 0.4, 0.4)] });
+  B.mode('thirds');
+  const o = run({ things: [cup(0.3, 0.3, 0.4, 0.4)] });
+  B.pick('', '');
+  assert.equal(o.modes.find((m) => m.on).key, 'close');
+});
+test('확대 구도는 줌을 권하고 확대하면 넘어간다', () => {
+  for (const [s, m] of [['land', 'tele'], ['city', 'detail'], ['free', 'close']]) {
+    const o = pick(s, m);
+    assert.match(o.text, /확대/);
+    assert.equal(o.zoom, 2);
+    assert.doesNotMatch(pick(s, m, { zoom: 2 }).text, /확대해/);
+  }
+  assert.ok(pick('cafe', 'close', { things: [cup(0.35, 0.35, 0.3, 0.3)] }).zoom > 1.5);
+  assert.ok(pick('person', 'close', { pose: joints(0.5, 0.33, 1.2) }).zoom > 1.5);
+});
+test('넓게는 초광각이 있을 때만 0.5배를 권한다', () => {
+  assert.equal(pick('land', 'wide').zoom, 0.5);
+  assert.equal(pick('city', 'wide').zoom, 0.5);
+  assert.notEqual(pick('land', 'wide', { low: 1 }).zoom, 0.5);
+});
+test('각도를 정해 둔 구도는 폰 기울기를 보고 안내한다', () => {
+  const things = [cup(0.3, 0.3, 0.4, 0.4)];
+  assert.match(pick('cafe', 'top', { things, down: 40 }).text, /바로 위/);
+  assert.equal(pick('cafe', 'top', { things, down: 88 }).ok, true);
+  assert.match(pick('cafe', 'side', { things, down: 50 }).text, /테이블 높이/);
+  assert.match(pick('city', 'up', { down: 0 }).text, /하늘 쪽/);
+  assert.equal(pick('city', 'up', { down: -50 }).ok, true);
+  const pose = joints(0.5, 0.2, 0.7);
+  assert.match(pick('person', 'high', { pose, down: 0 }).text, /머리 위로/);
+  assert.match(pick('person', 'high', { pose, down: 70 }).text, /너무 내려다보고/);
+  assert.match(pick('person', 'low', { pose, down: 20 }).text, /무릎 높이/);
+  assert.match(pick('person', 'low', { pose, down: -50 }).text, /너무 올려다보고/);
+});
+test('자동은 찍을 때마다 다른 구도를 권하고 다시 처음으로 돌아온다', () => {
+  const round = (more, first) => {
+    const seen = [run(more).example.key];
+    for (let i = 0; i < 4; i++) {
+      B.shot();
+      seen.push(run({ ...more, keep: true, start: 1e5 * (i + 1) }).example.key);
+    }
+    assert.equal(seen[0], first);
+    return seen;
+  };
+  const cups = round({ things: [cup(0.3, 0.3, 0.4, 0.4)] }, 'cafe-center');
+  assert.deepEqual(cups, ['cafe-center', 'cafe-close', 'cafe-thirds', 'cafe-side', 'cafe-center']);
+  assert.equal(new Set(round({ pose: joints(0.5, 0.15, 0.7) }, 'person-full')).size, 5);
+  assert.ok(new Set(round({ land: sea(120, 160, 0.6), city: sea(180, 240, 0.6) }, 'land-sky')).size >= 3);
+});
+test('새로 권하는 구도의 이름을 알려 준다', () => {
+  const more = { things: [cup(0.3, 0.3, 0.4, 0.4)] };
+  run(more);
+  B.shot();
+  assert.match(run({ ...more, keep: true, n: 8, start: 9000 }).tip, /이번엔 '확대' 구도로/);
+  assert.doesNotMatch(run({ ...more, keep: true, n: 8, start: 30000 }).tip, /이번엔/);
+});
+test('직접 고른 구도는 찍어도 바뀌지 않는다', () => {
+  const things = [cup(0.3, 0.3, 0.4, 0.4)];
+  B.begin('live', '');
+  B.pick('cafe', 'thirds');
+  run({ things, keep: true });
+  B.shot();
+  const o = run({ things, keep: true, start: 9000 });
+  B.pick('', '');
+  assert.equal(o.example.key, 'cafe-thirds');
+});
+test('확대한 다음 넓은 구도를 권할 때는 1배로 되돌린다', () => {
+  const more = { land: sea(120, 160, 0.6), city: sea(180, 240, 0.6), keep: true, zoom: 2 };
+  B.begin('live', '');
+  B.pick('land', 'auto');
+  run({ ...more, zoom: 1 });
+  B.shot();
+  assert.equal(run({ ...more, start: 9000 }).example.key, 'land-tele');
+  B.shot();
+  const o = run({ ...more, start: 20000 });
+  B.pick('', '');
+  assert.equal(o.zoom, 1);
+  assert.match(o.text, /1배로/);
 });

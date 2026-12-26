@@ -44,10 +44,11 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
     }
 
-    func setZoom(_ zoom: CGFloat, moving: Bool) {
+    func setZoom(_ zoom: CGFloat, low: CGFloat, moving: Bool) {
         queue.async {
             let next = Double(zoom), k = next / self.look.zoom
             self.look.zooming = moving
+            self.look.low = Double(low)
             guard abs(k - 1) > 0.001 else { return }
             self.look.zoom = next
             self.brain?.zoomed(k)
@@ -58,6 +59,16 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     func tap(_ p: CGPoint) { act { $0.tap(Double(p.x), Double(p.y)) } }
     func wipe() { act { $0.wipe() } }
     func mode(_ key: String) { act { $0.mode(key) } }
+
+    func pick(_ scene: String, _ mode: String) { act { $0.pick(scene, mode) } }
+    /// 자동일 때 다음에는 다른 구도를 권하게 한다
+    func shot() { act { $0.shot() } }
+    func menu(_ done: @escaping ([Brain.Scene]) -> Void) {
+        queue.async {
+            let list = self.brain?.menu() ?? []
+            DispatchQueue.main.async { done(list) }
+        }
+    }
 
     private func act(_ body: @escaping (Brain) -> Void) {
         queue.async {

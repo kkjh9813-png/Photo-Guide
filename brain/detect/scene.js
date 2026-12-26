@@ -1,5 +1,6 @@
 // 장면 자동 인식: 사람, 물건, 바깥 풍경을 번갈아 살펴보고 장면을 바꾼다
 import { S, resetGuide } from '../state.js';
+import { forgetAuto } from '../guide/auto.js';
 import { SCENE_SWITCH_MS } from '../config.js';
 import { FOOD, INDOOR } from '../guide/cafe.js';
 import { measure } from '../guide/person.js';
@@ -39,6 +40,7 @@ export function forget() {
 }
 // 이번에 추가로 살펴볼 것 (pose, things, out 가운데 하나 또는 없음)
 export function nextProbe() {
+  if (S.picked) return null; // 직접 고른 장면만 본다
   const calm = S.scene === 'person' ? seen.person : S.scene === 'cafe' ? seen.cafe : S.scene !== 'free',
     every = !S.settled ? 1 : calm ? 3 : 2;
   if (++tick % every) return null;
@@ -49,9 +51,11 @@ function change(s) {
   if (s === S.scene) return;
   S.scene = s;
   S.mode = 'auto';
+  forgetAuto();
   resetGuide();
 }
 export function choose(now) {
+  if (S.picked) return;
   if (!S.settled) {
     if (PROBES.some((k) => seen[SEES[k]] === undefined)) return;
     S.settled = true;

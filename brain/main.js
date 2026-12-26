@@ -1,7 +1,7 @@
 // 앱(Swift)과 이야기하는 곳. 주고받는 값은 모두 JSON 글자이고 화소만 따로 받는다
 import { S, resetGuide, onReset } from './state.js';
 import { TEXT_HOLD_MS } from './config.js';
-import { SCENES } from './guide/index.js';
+import { SCENES, TITLES } from './guide/index.js';
 import { read } from './detect/lines.js';
 import { readThings } from './detect/things.js';
 import { toLandmarks, fromFace } from './detect/body.js';
@@ -9,6 +9,7 @@ import { note, forget, nextProbe, choose, guess } from './detect/scene.js';
 import { look, forgetMotion } from './detect/look.js';
 import { overlay, arrow } from './draw.js';
 import { measureLight, sharpness, liveNote, photoNotes } from './guide/light.js';
+import { forgetAuto, shot, announce } from './guide/auto.js';
 import { exampleFor } from './guide/examples.js';
 import { coach, rotate } from './guide/coach.js';
 import { PROPS, shade } from './guide/snap.js';
@@ -106,11 +107,19 @@ const answer = (p, d) =>
     zoom: (S.guide && !S.zooming && p?.zoom) || 0,
     modes: modes(),
     scene: S.scene,
+    picked: S.picked || '',
     settled: S.settled,
     marked: S.marks.length + S.taps.length > 0,
     light: (S.guide && S.view === 'live' && light?.text) || '',
     example: exampleFor(S, d),
   });
+
+// 직접 고른 장면과 구도로 되돌린다
+function restore() {
+  S.scene = S.picked;
+  S.mode = S.pickedMode;
+  S.settled = true;
+}
 
 globalThis.brain = {
   // 화면이 바뀔 때: view는 live 또는 still, scene은 사진에 적어 둔 장면(없으면 빈 글자)
@@ -122,7 +131,32 @@ globalThis.brain = {
     light = hint = null;
     hintCount = 0;
     forget();
+    forgetAuto();
     resetGuide(true);
+    if (view === 'live' && S.picked) restore();
+  },
+  // 메뉴에 보일 장면과 구도
+  menu: () =>
+    JSON.stringify(
+      Object.entries(TITLES).map(([key, name]) => ({
+        key,
+        name,
+        modes: Object.entries(SCENES[key].modes).map(([k, m]) => ({ key: k, name: m.name })),
+      })),
+    ),
+  // 메뉴에서 고르기. scene이 빈 글자면 다시 자동 인식
+  pick(scene, mode) {
+    S.picked = SCENES[scene] ? scene : null;
+    S.pickedMode = S.picked && SCENES[scene].modes[mode] ? mode : 'auto';
+    S.mode = 'auto';
+    forget();
+    forgetAuto();
+    resetGuide(true);
+    if (S.picked) restore();
+  },
+  // 한 장 찍었을 때. 자동이면 다음에는 다른 구도를 권한다
+  shot() {
+    if (shot()) shown = null;
   },
   // 이번에 무엇을 살펴볼지
   plan() {
@@ -146,7 +180,7 @@ globalThis.brain = {
   step(text, city, land) {
     const q = JSON.parse(text),
       now = q.now;
-    Object.assign(S, { ar: q.ar, W: q.W, H: q.H, zoom: q.zoom, zooming: q.zooming, guide: q.guide });
+    Object.assign(S, { ar: q.ar, W: q.W, H: q.H, zoom: q.zoom, low: q.low ?? 1, zooming: q.zooming, guide: q.guide });
     S.down = q.down ?? null;
     S.roll = q.roll ?? null;
     if (!S.guide) return answer(null, null);
@@ -174,7 +208,7 @@ globalThis.brain = {
       S.shade = shade(land, q.land[0], q.land[1], S.body);
       a = look(got, now);
     }
-    if (a) a = withCoach(a, got, q);
+    if (a) a = announce(withCoach(a, got, q), SCENES[S.scene].modes[S.hold]?.name, now);
     if (S.view === 'live') {
       const before = S.scene;
       choose(now);
@@ -215,6 +249,8 @@ globalThis.brain = {
   mode(key) {
     if (!SCENES[S.scene].modes[key]) return;
     S.mode = key;
+    if (S.picked && S.view === 'live') S.pickedMode = key; // 앨범에서 바꾼 것은 카메라에 남기지 않는다
+    forgetAuto();
     resetGuide();
   },
   // 줌이 k배 바뀌었을 때 표시한 곳도 같이 옮긴다

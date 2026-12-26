@@ -15,6 +15,10 @@ final class Brain {
     struct Mode: Decodable, Equatable {
         let key: String, name: String, on: Bool
     }
+    struct Scene: Decodable { // 위쪽 메뉴에 보일 장면과 구도
+        struct Item: Decodable { let key: String, name: String }
+        let key: String, name: String, modes: [Item]
+    }
     struct Example: Decodable, Equatable {
         let key: String, title: String, text: String
     }
@@ -24,6 +28,7 @@ final class Brain {
     struct Advice: Decodable {
         let draw: [Shape]
         let text: String, tip: String, scene: String, light: String
+        let picked: String // 메뉴에서 직접 고른 장면. 자동이면 빈 글자
         let ok: Bool, settled: Bool, marked: Bool
         let zoom: Double
         let modes: [Mode]
@@ -31,6 +36,7 @@ final class Brain {
     }
     struct Look: Encodable {
         var now = 0.0, ar = 0.75, W = 300.0, H = 400.0, zoom = 1.0
+        var low = 1.0 // 가장 넓게 볼 수 있는 배율
         var zooming = false, guide = true, poseDone = false
         var pose: [[Double]]?
         var things: [[Double]]?
@@ -63,6 +69,9 @@ final class Brain {
     func tap(_ x: Double, _ y: Double) { _ = brain.invokeMethod("tap", withArguments: [x, y]) }
     func wipe() { _ = brain.invokeMethod("wipe", withArguments: []) }
     func mode(_ key: String) { _ = brain.invokeMethod("mode", withArguments: [key]) }
+    func menu() -> [Scene] { read(brain.invokeMethod("menu", withArguments: [])) ?? [] }
+    func pick(_ scene: String, _ mode: String) { _ = brain.invokeMethod("pick", withArguments: [scene, mode]) }
+    func shot() { _ = brain.invokeMethod("shot", withArguments: []) }
     func zoomed(_ k: Double) { _ = brain.invokeMethod("zoomed", withArguments: [k]) }
     func turned() { _ = brain.invokeMethod("turned", withArguments: []) }
 

@@ -1,11 +1,14 @@
 // 카페: 전체 크기 → 전체 위치(폰을 움직임) → 물건 하나씩
-import { near, move, step, done, betterZoom } from './common.js';
+import { near, move, step, done, betterZoom, ask, needTele, needTop } from './common.js';
 export const modes = {
   auto: { name: '자동' },
   center: { name: '중앙' },
   thirds: { name: '삼분할' },
   diag: { name: '대각선' },
   tri: { name: '삼각형' },
+  close: { name: '확대' },
+  top: { name: '바로 위에서' },
+  side: { name: '옆에서' },
 };
 // 인식 모델이 아는 물건과 화면에 보일 이름. 여기에 없는 물건은 무시한다
 export const THINGS = {
@@ -75,10 +78,14 @@ const perms = (n) =>
           [2, 0, 1],
           [2, 1, 0],
         ];
-export function advise(items, mode, zoom, st) {
+// 자동에서 차례로 권할 구도 (n은 찾은 물건 수)
+export const autoList = (n) =>
+  n < 1 ? ['auto'] : n === 1 ? ['center', 'close', 'thirds', 'side'] : n === 2 ? ['diag', 'close', 'top', 'thirds'] : ['tri', 'top', 'close'];
+const GROUP = { center: 0.52, close: 0.5, top: 0.5, side: 0.55 }; // 물건 전체를 가운데로. 숫자는 세로 자리
+export function advise(items, mode, zoom, st, x) {
   const s = st.ok ? 1.6 : 1,
     o = { ok: false, tip: '', boxes: [], pairs: [], lines: [], zoom: null },
-    I = items.slice(0, 3),
+    I = items.slice(0, mode === 'close' ? 1 : 3), // 확대는 가장 크게 보이는 하나만
     n = I.length;
   if (!n)
     return {
@@ -98,7 +105,7 @@ export function advise(items, mode, zoom, st) {
     T = Math.max(0, Math.min(...I.map((i) => i.y))),
     B = Math.min(1, Math.max(...I.map((i) => i.y + i.h)));
   const span = Math.max(R - L, B - T),
-    [lo, hi] = n === 1 ? [0.3, 0.72] : [0.5, 0.92],
+    [lo, hi] = kind === 'close' ? [0.74, 0.97] : n === 1 ? [0.3, 0.72] : [0.5, 0.92],
     tapOnly = I.every((i) => i.tap);
   const size = (dir, text) => {
     const want = (lo + hi) / 2;
@@ -136,9 +143,9 @@ export function advise(items, mode, zoom, st) {
       ],
     ],
   };
-  if (kind === 'center') {
+  if (GROUP[kind]) {
     const g = { x: (L + R) / 2, y: (T + B) / 2 };
-    o.pairs = [{ a: g, t: { x: 0.5, y: 0.52 } }];
+    o.pairs = [{ a: g, t: { x: 0.5, y: GROUP[kind] } }];
   } else if (kind === 'thirds') {
     if (!st.spot || Math.hypot(C[0].x - st.spot.x, C[0].y - st.spot.y) > 0.3)
       st.spot = { x: near(C[0].x), y: near(C[0].y) };
@@ -166,10 +173,16 @@ export function advise(items, mode, zoom, st) {
     thirds: '빈 곳에 창가 빛이나 그림자를 담아보세요',
     diag: '앞뒤로 엇갈리게 놓으면 깊이가 생겨요',
     tri: '셋을 삼각형으로 놓으면 안정감이 생겨요',
+    close: '화면을 가득 채우면 질감과 색이 살아나요',
+    top: '바로 위에서 찍으면 그림처럼 반듯해 보여요',
+    side: '옆에서 찍으면 층과 높이가 잘 보여요',
   }[kind];
   if (kind === 'center' && !I.some((i) => i.key === 'cup'))
     o.tip = '배경의 휴지나 영수증은 치우고 찍어보세요';
   if (mode === 'tri' && n < 3) o.tip = '하나 더 놓으면 삼각형 구도가 돼요';
+  if (kind === 'top' && needTop(x, st)) return ask(o, '폰을 바로 위로 올려 수평으로 눕히세요');
+  if (kind === 'side' && x?.down != null && x.down > (st.ok ? 24 : 20)) return ask(o, '폰을 테이블 높이로 낮춰 옆에서 찍어보세요');
+  if (kind === 'close' && tapOnly && needTele(x, st)) return ask(o, '2배로 확대해 크게 담아보세요', 2);
   if (!tapOnly) {
     if (span > hi + 0.05 * (s - 1) * 2) return size(-1, '조금 뒤로 물러나세요');
     if (span < lo - 0.05 * (s - 1)) {
@@ -177,7 +190,7 @@ export function advise(items, mode, zoom, st) {
         o.pairs = [{ a: { x: (L + R) / 2, y: (T + B) / 2 }, t: { x: 0.5, y: 0.5 } }];
         return o;
       }
-      return size(1, '조금 더 가까이 가세요');
+      return size(1, kind === 'close' && zoom < 1.8 ? '2배로 확대하거나 더 가까이 가세요' : '조금 더 가까이 가세요');
     }
   }
   const P = o.pairs,

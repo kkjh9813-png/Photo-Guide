@@ -19,6 +19,7 @@ enum SelfCheck {
         started = true
         log(screen.view.window != nil, "카메라 화면이 뜸 \(screen.view.bounds.size)")
         sizes(screen.view, "카메라")
+        menus(screen.view)
         brain()
         let album = album()
         let guide = Guide()
@@ -63,6 +64,36 @@ enum SelfCheck {
                 }
             }
         }
+    }
+
+    /// 위쪽 메뉴에 장면과 구도가 다 있고, 고르면 버튼 글자가 바뀌고, 안내가 그 구도로 나오는지 본다
+    private static func menus(_ root: UIView) {
+        guard let button = root.subviews.compactMap({ $0 as? SceneMenu }).first else { return log(false, "장면 메뉴") }
+        let groups = button.menu?.children.compactMap { $0 as? UIMenu } ?? []
+        log(groups.map(\.title) == ["인물", "풍경", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
+        button.update(scene: "person", mode: "flow") // 가장 긴 이름
+        root.setNeedsLayout()
+        root.layoutIfNeeded()
+        let others = root.subviews.filter { $0 !== button && $0 is UIButton && !$0.isHidden }
+        log(button.configuration?.title == "인물 · 소품과 함께" && !others.contains { $0.frame.intersects(button.frame) }, "긴 메뉴 이름이 다른 버튼과 겹치지 않음: \(button.frame)")
+        button.update(scene: "", mode: "auto")
+        guard let brain = Brain() else { return }
+        for scene in brain.menu() {
+            for mode in scene.modes {
+                brain.pick(scene.key, mode.key)
+                guard let plan = brain.plan() else { return log(false, "plan") }
+                var look = Brain.Look()
+                look.poseDone = plan.pose
+                if plan.things { look.things = [] }
+                look.city = [180, 240]
+                look.land = [120, 160]
+                let advice = brain.step(look, city: plan.city ? [UInt8](repeating: 120, count: 180 * 240 * 4) : nil, land: plan.land || plan.light ? [UInt8](repeating: 120, count: 120 * 160 * 4) : nil)
+                let picture = advice.map { UIImage(named: $0.example.key) != nil } ?? false
+                let right = advice?.picked == scene.key && advice?.modes.first(where: \.on)?.key == mode.key && advice?.text.isEmpty == false
+                if !right || !picture { log(false, "메뉴에서 고르기 \(scene.key)-\(mode.key): \(advice?.text ?? "-") 그림 \(picture)") }
+            }
+        }
+        log(true, "메뉴의 모든 구도를 한 번씩 고름")
     }
 
     /// 찍은 사진이 앱에 남고 사진 앱에도 바로 저장되는지 본다

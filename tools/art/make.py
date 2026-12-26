@@ -1,4 +1,4 @@
-# 예시 그림 23장 (모두 새로 그린 것), 300x400
+# 예시 그림 37장 (모두 새로 그린 것), 300x400
 # 준비: pip install playwright && playwright install chromium   실행: python tools/art/make.py
 import os,json
 from playwright.sync_api import sync_playwright
@@ -62,7 +62,33 @@ A.update({
 'person-dutch':('<g transform="rotate(-12 150 210) scale(1.3) translate(-35 -46)"><path fill="url(#night)" d="M-60 -60h440v400H-60z"/>'+tower(40,120,60,c='#4c5570',d='#3b435b')+tower(250,80,70,c='#465069',d='#363e55')+'<path fill="#c98a5a" d="M-60 318h440v160H-60z"/>'+person(150,346,200)+'</g>','d'),
 })
 
-G={'t':([100,200],[133.3,266.7]),'c':([150],[144]),'f':([150],[48,348]),'x':([150],[200]),'h':([100,200],[200]),'a':([150],[180]),'c2':([150],[224]),'l':([150],[256]),'o':([150],[360]),'d':([150],[220])}
+def back(x,feet,h):  # 뒷모습: 얼굴 자리를 머리카락으로 덮는다
+    k=h/203
+    return person(x,feet,h)+f'<g transform="translate({x-151*k} {feet-381*k}) scale({k})" fill="#33221c"><path d="M135 198q0-20 16-20t16 20q2 18-3 28h-26q-5-10-3-28z"/></g>'
+def face(x,y,k):  # 정면 얼굴. (x,y)는 두 눈 사이
+    return f'''<g transform="translate({x} {y}) scale({k})"><path fill="#33221c" d="M-62 90q-14-60-8-100 8-66 70-66t70 66q6 40-8 100z"/><path fill="#ffd34d" d="M-110 200q0-74 62-86l48-8 48 8q62 12 62 86z"/><path fill="#dba981" d="M-20 60h40v50q-20 16-40 0z"/><path fill="#e9b893" d="M-48-14q0-46 48-46t48 46v24q0 66-48 72-48-6-48-72z"/><path fill="#33221c" d="M-52 2q-4-66 52-66t52 66q-14-34-40-44-30 22-58 20-4 10-6 24z"/><circle cx="-20" cy="2" r="5" fill="#33221c"/><circle cx="20" cy="2" r="5" fill="#33221c"/><path d="M-30-12q10-6 18-1M12-13q8-5 18 1M-14 46q14 13 28 0" stroke="#33221c" stroke-width="3.500" fill="none" stroke-linecap="round"/><g fill="#f0907a" opacity=".45"><circle cx="-32" cy="24" r="9"/><circle cx="32" cy="24" r="9"/></g></g>'''
+def fork(x,y): return f'<g transform="translate({x} {y})" stroke="#b9bec4" stroke-width="5" stroke-linecap="round" fill="none"><path d="M0 0v110M-10-34v22q0 12 10 12t10-12v-22M0-34v34"/></g>'
+def flower(x,y,k,c='#f4a7b5'): return f'<g transform="translate({x} {y}) scale({k})">'+''.join(f'<ellipse cx="0" cy="-44" rx="24" ry="42" fill="{c}" stroke="#0001" stroke-width="2" transform="rotate({i*45})"/>' for i in range(8))+'<circle r="24" fill="#ffd34d"/><circle r="13" fill="#e2a92b"/></g>'
+mount='<path fill="url(#dusk)" d="M0 0h300v400H0z"/><circle cx="206" cy="96" r="34" fill="#fff0cf"/><path fill="#8fa7ba" d="M-20 400L100 132l46 62 34-40 140 246z"/><path fill="#fff" d="M100 132l-30 66 18-10 14 14 14-16 22 4z"/><path fill="#5f7f98" d="M0 300q60-60 120-20t180-30v150H0z"/><path fill="#35506b" d="M0 350q80-40 160-10t140-10v70H0z"/>'
+panes=''.join(f'<g transform="translate({x} {y})"><rect width="76" height="104" rx="4" fill="#f7f1e6"/><path fill="#5d7f98" d="M8 8h27v40H8zM41 8h27v40H41zM8 54h27v42H8zM41 54h27v42H41z"/><path fill="#fff5" d="M8 8h27L8 40z"/></g>' for y in (-40,162+0,330) for x in (-8,96,200))
+A.update({
+'person-close':('<path fill="#5f7f78" d="M0 0h300v400H0z"/><circle cx="40" cy="70" r="46" fill="#fff2"/><circle cx="270" cy="130" r="60" fill="#fff2"/>'+face(150,160,1.75),'pc'),
+'person-high':('<path fill="#c9bba6" d="M0 0h300v400H0z"/><path stroke="#fff6" stroke-width="3" d="M0 80h300M0 180h300M0 280h300M60 0v400M160 0v400M250 0v400"/><ellipse cx="150" cy="322" rx="70" ry="26" fill="#0002"/><path fill="#27344d" d="M128 280h20l-4 58h-12zM154 280h20l-6 58h-10z"/><path fill="#f2f0ea" d="M128 334h18v14h-18zM156 334h18v14h-18z"/><path fill="#ffd34d" d="M98 200q52-34 104 0l-20 92h-64z"/>'+face(150,144,.95).replace('<path fill="#ffd34d" d="M-110 200q0-74 62-86l48-8 48 8q62 12 62 86z"/>',''),'ph'),
+'person-back':(sunset+back(150,372,280),'pb'),
+'cafe-close':(wood+cup(150,200,118),'x'),
+'cafe-top':(cloth+cup(88,120,40)+cake(206,128,44)+cake(90,276,44)+cup(212,282,40)+fork(150,200),'x'),
+'cafe-side':('<path fill="url(#wall)" d="M0 0h300v400H0z"/><path fill="#fff6" d="M170 0h100L150 300H50z"/><path fill="url(#wood)" d="M0 312h300v88H0z"/><ellipse cx="156" cy="322" rx="70" ry="9" fill="#0003"/><path fill="#fff9" d="M92 118h116l-14 204h-88z"/><path fill="#6b3f22" d="M97 190h106l-9 132h-88z"/><path fill="#c99a6b" d="M95 160h110l-2 36H97z"/><path fill="#fbf4e6" d="M94 136h112l-1 28H95z"/><path d="M160 150L186 60" stroke="#3f6f45" stroke-width="9" stroke-linecap="round"/><path fill="#fff5" d="M108 130h12l6 180h-10z"/>','cs'),
+'land-tele':(mount,'t'),
+'land-wide':('<path fill="url(#day)" d="M0 0h300v268H0z"/>'+clouds+hill(268)+'<path fill="url(#grass)" d="M0 266h300v134H0z"/>'+tree(226,276,.35)+''.join(flower(x,y,k,c) for x,y,k,c in [(50,350,.62,'#f4a7b5'),(150,376,.5,'#fff'),(244,356,.66,'#f4a7b5'),(104,318,.28,'#fff'),(196,314,.26,'#f4a7b5')]),'t'),
+'land-road':('<path fill="url(#day)" d="M0 0h300v170H0z"/>'+clouds+hill(170)+'<path fill="url(#grass)" d="M0 168h300v232H0z"/><path fill="#d9cbb2" d="M144 168h12l104 232H40z"/><path stroke="#fff" stroke-width="5" stroke-dasharray="26 18" d="M150 184v216"/>'+tree(52,300,.95)+tree(98,226,.5)+tree(250,300,.95)+tree(204,226,.5),'r'),
+'city-detail':('<path fill="#b3785f" d="M0 0h300v400H0z"/>'+panes+'<path fill="#5f8850" d="M92 262h84v16H92z"/><g fill="#d8374a"><circle cx="104" cy="258" r="9"/><circle cx="124" cy="254" r="9"/><circle cx="146" cy="258" r="9"/><circle cx="164" cy="254" r="9"/></g>','t'),
+'city-wide':('<path fill="url(#day)" d="M0 0h300v400H0z"/>'+clouds+tower(20,150,70,320,c='#a9b8c5')+tower(100,96,58,320,c='#e9dfce',d='#c3b49b')+tower(206,170,50,320,c='#c98a5a',d='#a86f45')+tower(276,120,62,320,c='#a9b8c5')+'<path fill="#77736e" d="M0 318h300v82H0z"/><path fill="#fff" d="M20 336h26l-16 64H-6zM80 336h26l-6 64H64zM140 336h24l4 64h-34zM198 336h26l16 64h-36zM256 336h26l30 64h-40z"/>','t'),
+'city-up':('<path fill="url(#day)" d="M0 0h300v400H0z"/><ellipse cx="150" cy="190" rx="34" ry="11" fill="#fffc"/><path fill="#a9b8c5" d="M0 0l96 128-6 160L0 400z"/><path fill="#8a9aa8" d="M300 0l-92 122 4 160 88 118z"/><path fill="#e9dfce" d="M0 400l90-112h122l88 112z"/><path fill="#c3b49b" d="M0 0h300l-92 122H96z"/><g stroke="#5f738599" stroke-width="4"><path d="M24 32L20 376M48 64l-4 280M72 96l-4 220M276 32l2 338M252 64l2 276M230 94l2 214M60 24h180M78 60h146M40 372h222M66 334h174"/></g>','x'),
+'free-close':('<path fill="#4e7d43" d="M0 0h300v400H0z"/><circle cx="50" cy="60" r="60" fill="#fff1"/><circle cx="260" cy="340" r="80" fill="#fff1"/>'+flower(150,200,1.85),'x'),
+'free-top':('<path fill="#e6d3bd" d="M0 0h300v400H0z"/><g transform="translate(36 60)"><rect width="100" height="130" rx="6" fill="#38617a"/><rect x="18" y="22" width="64" height="10" rx="3" fill="#e8dcc6"/></g><g transform="translate(168 70)"><rect y="10" width="100" height="70" rx="10" fill="#33363d"/><rect x="32" width="36" height="14" rx="4" fill="#33363d"/><circle cx="50" cy="46" r="26" fill="#6b7079"/><circle cx="50" cy="46" r="15" fill="#1b1d22"/></g><g transform="translate(40 226)" fill="none" stroke="#7a4a2c" stroke-width="7"><circle cx="24" cy="34" r="22"/><circle cx="78" cy="34" r="22"/><path d="M46 34h10"/></g>'+flower(222,232,.62)+'<rect x="60" y="318" width="180" height="16" rx="8" fill="#d98a78"/>','x'),
+})
+
+G={'t':([100,200],[133.3,266.7]),'c':([150],[144]),'f':([150],[48,348]),'x':([150],[200]),'h':([100,200],[200]),'a':([150],[180]),'c2':([150],[224]),'l':([150],[256]),'o':([150],[360]),'d':([150],[220]),'pc':([150],[160]),'ph':([150],[144]),'pb':([150],[232]),'cs':([150],[220]),'r':([150],[168])}
 def svg(k):
     s,gr=A[k]; v,h=G[gr]; d=''.join(f'M{x} 0V400' for x in v)+''.join(f'M0 {y}H300' for y in h)
     if k=='city-center': d='M150 0V400'

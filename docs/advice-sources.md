@@ -40,3 +40,8 @@
 | 기울이기 | 더치 앵글로 움직임과 긴장감 | [6가지 구도](https://www.instagram.com/kiryufilm/p/Dg2n9UVErGT/) |
 | 팔을 괸 삼각형 자세, 대각선, 여백 (돌아가는 조언) | 카페 인물 구도 | [기류](https://www.instagram.com/kiryufilm/p/De1jVfikgUG/) |
 | 카메라를 보지 않기 (돌아가는 조언) | 영화 같은 사진의 특징 | [Fstoppers](https://fstoppers.com/education/real-reason-some-photos-feel-movies-900599) |
+
+## 확대와 각도 구도
+
+클로즈업, 하이앵글, 뒷모습, 확대, 바로 위에서, 옆에서, 당겨 찍기, 넓게, 풍경의 길 따라, 부분 확대, 올려다보기는 널리 알려진 촬영 상식을 바탕으로 새로 썼다. 구도마다 출처를 따로 확인하지는 않았다.
+권하는 배율과 각도(2배, 80° 등)는 앱에 맞게 정한 어림값이고 `common.js`, `snap.js`, `cafe.js`, `building.js`에서 바꾼다.

@@ -26,8 +26,15 @@ final class DeleteTests: XCTestCase {
                 for name in names {
                     let button = place.alerts.buttons[name]
                     if button.exists {
-                        print("CHECK 확인 창에서 누름:", name)
-                        return button.tap()
+                        // 창이 나타나는 도중에는 눌러도 먹지 않는다. 자리 잡기를 기다렸다가 누르고, 닫혔는지 본다
+                        for _ in 0..<4 {
+                            Thread.sleep(forTimeInterval: 1.5)
+                            guard button.exists else { return }
+                            print("CHECK 확인 창에서 누름:", name)
+                            button.tap()
+                            if button.waitForNonExistence(timeout: 3) { return }
+                        }
+                        return XCTFail("눌러도 닫히지 않음: \(place.alerts.debugDescription)")
                     }
                 }
             }

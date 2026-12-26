@@ -109,9 +109,20 @@ enum SelfCheck {
         look.land = [120, 160]
         guard brain.step(look, city: nil, land: [UInt8](repeating: 120, count: 120 * 160 * 4)) != nil else { return log(false, "카드 내용") }
         // 아래쪽에 긴 가로선이 있는 화면에서 한 곳을 누르면 그 둘로 만든 구도를 제안하는지 본다
-        func floor(_ w: Int, _ h: Int) -> [UInt8] { (0..<h).flatMap { y in (0..<w).flatMap { _ -> [UInt8] in y > h * 7 / 10 ? [40, 50, 60, 255] : [170, 190, 210, 255] } } }
+        func floor(_ w: Int, _ h: Int) -> [UInt8] {
+            var out = [UInt8](repeating: 255, count: w * h * 4)
+            for y in 0..<h {
+                for x in 0..<w {
+                    let u = Double(x) / Double(w), v = Double(y) / Double(h)
+                    var c: UInt8 = v > 0.8 ? 50 : 190
+                    if abs(u - 0.4) < 0.06, abs(v - 0.4) < 0.05 { c = (Int(u * 40) + Int(v * 53)) % 2 == 0 ? 30 : 230 } // 따라갈 수 있게 무늬를 둔 주제
+                    for k in 0..<3 { out[(y * w + x) * 4 + k] = c }
+                }
+            }
+            return out
+        }
         let wide = floor(180, 240), low = floor(120, 160)
-        brain.tap(0.3, 0.45)
+        brain.tap(0.4, 0.4)
         var last: Brain.Example?
         for i in 1...30 {
             guard let next = brain.plan() else { return log(false, "plan") }

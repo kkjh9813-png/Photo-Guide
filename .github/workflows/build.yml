@@ -64,4 +64,4 @@ jobs:
         continue-on-error: true
         run: |
           swiftc -swift-version 5 -D DEBUG App/Guide/Eyes.swift tests/mac/main.swift -o /tmp/eyes
-          /tmp/eyes tests/photos/astronaut.jpg
+          /tmp/eyes tests/photos/astronaut.jpg tests/photos/cameraman.jpg

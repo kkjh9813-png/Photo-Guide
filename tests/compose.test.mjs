@@ -111,7 +111,7 @@ test('다른 장면에서도 지금 화면으로 만든 구도를 먼저 제안�
   const m = o.example.made[0];
   assert.equal(m.key, 'now-mine');
   assert.ok(m.draw.length >= 3);
-  assert.match(o.example.hint, /→ '.+'$/);
+  assert.ok(m.when && m.title);
   B.pick('now', m.mode);
   const next = run({ ...v, keep: true, start: 6000 });
   assert.equal(next.marked, true);

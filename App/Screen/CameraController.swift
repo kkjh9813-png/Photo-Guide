@@ -33,6 +33,7 @@ final class CameraController: UIViewController {
     private var range: ClosedRange<CGFloat> = 1...1 // 쓸 수 있는 배율
     private(set) var angle = 0 // 안내를 돌린 각도
     private var turned = 0 // 화면에 반영한 각도
+    private var margin: (top: CGFloat, bottom: CGFloat) = (0, 64) // 화면 위에 겹친 버튼 줄의 높이
     private var pinchStart: CGFloat = 1
     private var dragStart: (y: CGFloat, bias: Float)?
     private var guiding: Bool { settings.choice.guide }
@@ -59,6 +60,7 @@ final class CameraController: UIViewController {
         lockUpright()
         #if DEBUG
         if SelfCheck.deleteWanted { return SelfCheck.deleting(on: self) }
+        if SelfCheck.dragWanted { return SelfCheck.dragging(on: self) }
         if SelfCheck.wanted, presentedViewController == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { SelfCheck.run(on: self) } }
         #endif
     }
@@ -119,23 +121,33 @@ final class CameraController: UIViewController {
         // 이 화면은 늘 세로다. 폰을 돌리면 안내만 돈다 (turn)
         let size = CGSize(width: min(view.bounds.width, view.bounds.height), height: max(view.bounds.width, view.bounds.height))
         let safe = view.window?.safeAreaInsets ?? view.safeAreaInsets
-        // 버튼 자리는 4:3을 기준으로 잡아 비율을 바꿔도 움직이지 않는다
+        // 버튼 자리는 4:3을 기준으로 잡는다. 16:9는 화면 폭을 꽉 채우고, 촬영 버튼만 그 아래로 내린다
         let height = size.width * 4 / 3
         let top = min(safe.top + 48, max(0, size.height - height - 170))
         let room = CGRect(x: 0, y: top, width: size.width, height: height)
-        stage.frame = settings.choice.ratio.box(in: room.size).offsetBy(dx: 0, dy: top)
+        let wide = settings.choice.ratio == .wide
+        if wide {
+            let tall = (size.width * Ratio.wide.long).rounded(.down)
+            stage.frame = CGRect(x: 0, y: min(max(0, safe.top - 8), max(0, size.height - tall)), width: size.width, height: tall)
+        } else {
+            stage.frame = settings.choice.ratio.box(in: room.size).offsetBy(dx: 0, dy: top)
+        }
+        // 16:9에서는 위쪽 메뉴와 구도 줄이 화면 위에 겹치므로 안내가 그 자리를 피하게 한다
+        margin = wide ? (top: max(0, top - stage.frame.minY), bottom: 108) : (top: 0, bottom: 64)
         settings.center = CGPoint(x: 34, y: top - 24)
         pick.center = CGPoint(x: size.width - 34, y: top - 24)
         place(sceneMenu, CGPoint(x: size.width / 2, y: top - 24), width: size.width - 124)
         place(lockLabel, CGPoint(x: size.width / 2, y: top + 64))
         place(burstLabel, CGPoint(x: size.width / 2, y: top + 104))
         let end = size.height - max(safe.bottom, 8)
-        modeBar.frame = CGRect(x: 0, y: room.maxY + 4, width: size.width, height: 40)
+        modeBar.frame = CGRect(x: 0, y: wide ? stage.frame.maxY - 44 : room.maxY + 4, width: size.width, height: 40)
+        modeBar.backgroundColor = wide ? UIColor.black.withAlphaComponent(0.35) : .clear
         let panel = CGRect(x: 0, y: room.maxY + 44, width: size.width, height: end - room.maxY - 44) // 촬영 버튼이 놓이는 곳
         let gap = min(panel.width * 0.34, 135)
-        shutter.center = CGPoint(x: panel.midX, y: panel.midY)
-        thumb.center = CGPoint(x: panel.midX - gap, y: panel.midY)
-        flip.center = CGPoint(x: panel.midX + gap, y: panel.midY)
+        let line = wide ? min(max(panel.midY, stage.frame.maxY + 43), size.height - 50) : panel.midY
+        shutter.center = CGPoint(x: panel.midX, y: line)
+        thumb.center = CGPoint(x: panel.midX - gap, y: line)
+        flip.center = CGPoint(x: panel.midX + gap, y: line)
         place(count, CGPoint(x: thumb.frame.maxX, y: thumb.frame.minY))
 
         flash.frame = stage.bounds
@@ -152,8 +164,8 @@ final class CameraController: UIViewController {
     private func layoutStage() {
         let area = stage.bounds
         let bar = zoomBar.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-        zoomBar.frame = CGRect(x: (area.width - bar.width) / 2, y: area.height - 56, width: bar.width, height: 46)
-        wipe.frame = CGRect(x: (area.width - 104) / 2, y: 12, width: 104, height: 32)
+        zoomBar.frame = CGRect(x: (area.width - bar.width) / 2, y: area.height - margin.bottom + 8, width: bar.width, height: 46)
+        wipe.frame = CGRect(x: (area.width - 104) / 2, y: margin.top + 12, width: 104, height: 32)
 
         // 안내는 폰을 든 방향에 맞춰 통째로 돌린다. 가로면 가로와 세로가 바뀐다
         let size = angle % 180 == 0 ? area.size : CGSize(width: area.height, height: area.width)
@@ -165,12 +177,9 @@ final class CameraController: UIViewController {
             drawing.frame = overlay.bounds
         }
         // 안내 문구와 예시는 줌 버튼 줄을 피해 놓는다
-        let free = overlay.convert(area.inset(by: UIEdgeInsets(top: 0, left: 0, bottom: 64, right: 0)), from: stage)
+        let free = overlay.convert(area.inset(by: UIEdgeInsets(top: margin.top, left: 0, bottom: margin.bottom, right: 0)), from: stage)
         let rest: CGFloat = angle == 0 ? 0 : angle == 180 ? 52 : 12 // 거꾸로 들면 '표시 지우기' 버튼을 피한다
-        let text = message.systemLayoutSizeFitting(
-            CGSize(width: free.width - 32, height: 0),
-            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
-        message.frame = CGRect(x: free.minX + 16, y: free.maxY - text.height - rest, width: free.width - 32, height: text.height)
+        message.frame = CGRect(x: free.minX + 16, y: free.maxY - message.height - rest, width: free.width - 32, height: message.height)
         example.place(in: free)
     }
 

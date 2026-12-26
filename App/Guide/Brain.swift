@@ -22,7 +22,7 @@ final class Brain {
     struct Example: Decodable, Equatable {
         let key: String, title: String, text: String
         let need: String, tips: [String] // 필요한 것과 찍는 법
-        let ideas: [Idea], hint: String // 바꿔 볼 구도와 한 줄 제안
+        let ideas: [Idea] // 바꿔 볼 구도
         let made: [Idea] // 지금 화면에서 찾은 선, 빈 곳, 대칭으로 만든 구도 (brain/guide/compose.js)
     }
     struct Idea: Decodable, Equatable { // brain/guide/ideas.js

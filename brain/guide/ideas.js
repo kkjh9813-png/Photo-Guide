@@ -38,8 +38,7 @@ const all = (scene) => Object.keys(EXAMPLES).filter((k) => k.startsWith(scene + 
     land: all('wild'), view: all('urban'), city: all('urban'), mix: [...all('wild'), ...all('urban')],
     room: ['person-window', 'person-mirror', 'person-peek', 'person-sil'], cafe: ['person-window', 'person-flow', 'person-shoulder'], free: ['person-umbrella', 'person-bokeh', 'person-half'],
   },
-  FRESH_MS = 10000, // 이만큼 지난 것은 지금 보이는 것으로 치지 않는다
-  TURN_MS = 8000; // 작은 제안이 바뀌는 간격
+  FRESH_MS = 10000; // 이만큼 지난 것은 지금 보이는 것으로 치지 않는다
 const subject = (word) => {
   const c = word.charCodeAt(word.length - 1) - 0xac00;
   return word + (c >= 0 && c < 11172 && c % 28 ? '이' : '가');
@@ -73,11 +72,7 @@ export function ideas(key) {
 }
 // 예시 그림에 설명과 제안을 붙인다
 export function explain(e) {
-  const list = ideas(e.key).sort((a, b) => b.seen - a.seen),
-    fresh = made(e.key), // 지금 화면에서 만든 구도 (compose.js). 있으면 먼저 번갈아 보인다
-    turns = [...fresh, ...(list.some((i) => i.seen) ? list.filter((i) => i.seen) : fresh.length ? [] : list)],
-    tapped = S.now - (S.tapAt ?? -1e9) < TURN_MS && fresh[0],
-    now = tapped || turns[Math.floor(S.now / TURN_MS) % turns.length];
-  return { ...e, need: NEED[e.key]?.[0] || '', tips: (MORE[e.key] || []).slice(0, 3), ideas: list, made: fresh, hint: now ? `${now.when}${fresh.includes(now) ? ' →' : ''} '${now.title}'` : '' };
+  const list = ideas(e.key).sort((a, b) => b.seen - a.seen); // 필요한 것이 화면에 보이면 먼저 권한다
+  return { ...e, need: NEED[e.key]?.[0] || '', tips: (MORE[e.key] || []).slice(0, 3), ideas: list, made: made(e.key) }; // made는 지금 화면에서 만든 구도 (compose.js)
 }
 export const needs = NEED;

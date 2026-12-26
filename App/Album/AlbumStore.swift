@@ -67,8 +67,9 @@ final class AlbumStore {
     func removeAll() { shots.forEach(remove) }
 
     /// 필요한 크기로만 읽어 메모리를 아낀다
-    func picture(_ shot: Shot, side: Int) -> UIImage? {
-        guard let source = CGImageSourceCreateWithURL(file(shot) as CFURL, nil) else { return nil }
+    func picture(_ shot: Shot, side: Int) -> UIImage? { Self.read(file(shot), side) }
+    private static func read(_ place: URL, _ side: Int) -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(place as CFURL, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -76,6 +77,16 @@ final class AlbumStore {
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
+
+    /// 여러 장을 보일 때 화면이 멈추지 않게 뒤에서 읽는다
+    func load(_ shot: Shot, side: Int, done: @escaping (UIImage?) -> Void) {
+        let place = file(shot)
+        Self.reading.async {
+            let image = Self.read(place, side)
+            DispatchQueue.main.async { done(image) }
+        }
+    }
+    private static let reading = DispatchQueue(label: "photoguide.thumbs", qos: .userInitiated)
 
     /// 사진 앱에 저장하고, 나중에 함께 지울 수 있게 갤러리 번호를 적어 둔다
     func save(_ list: [Shot], done: @escaping (Bool) -> Void) {

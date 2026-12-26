@@ -12,6 +12,45 @@ final class DeleteTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["삭제 뒤 done(left: 0) 앱 0 갤러리 0"].waitForExistence(timeout: 30), "삭제하면 양쪽에서 사라져야 한다: \(words(app))")
     }
 
+    /// 옆으로 밀어 여러 장을 고르고, 고른 것만 지우고, 구도 줄을 밀면 가운데 것이 선택되는지 본다
+    func testDragSelect() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dragcheck"]
+        app.launch()
+        let choose = app.buttons["선택"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 20))
+        choose.tap()
+        let photo = { (i: Int) in app.collectionViews.images["사진 \(i)"].exists ? app.collectionViews.images["사진 \(i)"] : app.collectionViews.cells["사진 \(i)"] }
+        XCTAssertTrue(photo(1).waitForExistence(timeout: 10), app.debugDescription)
+        photo(1).press(forDuration: 0.05, thenDragTo: photo(3), withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.staticTexts["3장 선택"].waitForExistence(timeout: 5), "옆으로 밀면 세 장: \(words(app))")
+        photo(5).tap()
+        XCTAssertTrue(app.staticTexts["4장 선택"].waitForExistence(timeout: 5), "하나 더 누르면 네 장: \(words(app))")
+        let picture = XCUIScreen.main.screenshot().image.jpegData(compressionQuality: 0.4)?.base64EncodedString() ?? ""
+        stride(from: 0, to: picture.count, by: 4000).forEach { print("PIC-grid:" + picture.dropFirst($0).prefix(4000)) }
+        app.buttons["삭제"].tap()
+        XCTAssertTrue(app.alerts.staticTexts["고른 사진 4장을 지울까요?"].waitForExistence(timeout: 5))
+        app.alerts.buttons["삭제"].tap()
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        app.buttons["모두 선택"].tap()
+        XCTAssertTrue(app.staticTexts["5장 선택"].waitForExistence(timeout: 5), "고른 네 장만 지워져야 한다: \(words(app))")
+        app.buttons["취소"].tap()
+        app.buttons["카메라로 돌아가기"].tap()
+
+        let first = app.buttons["자동"], second = app.buttons["삼분할"], middle = app.windows.firstMatch.frame.midX
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertEqual(first.frame.midX, middle, accuracy: 2)
+        second.press(forDuration: 0.05, thenDragTo: first, withVelocity: .slow, thenHoldForDuration: 0.3) // 버튼 위에서 밀어도 된다
+        XCTAssertTrue(app.staticTexts["고름 삼분할"].waitForExistence(timeout: 5), "가운데에 놓은 구도가 선택돼야 한다: \(words(app))")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(second.frame.midX, middle, accuracy: 2)
+        app.buttons["전신"].tap()
+        XCTAssertTrue(app.staticTexts["고름 전신"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(app.buttons["전신"].frame.midX, middle, accuracy: 2)
+    }
+
     /// 확인 창은 앱이 아니라 아이폰이 띄우므로 양쪽에서 찾는다
     private func press(_ names: [String], _ app: XCUIApplication) {
         let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")

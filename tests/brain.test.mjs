@@ -183,7 +183,7 @@ const pick = (scene, mode, more) => {
 };
 test('메뉴의 모든 구도에 예시 그림과 조언이 있다', () => {
   const menu = JSON.parse(B.menu());
-  assert.deepEqual(menu.map((s) => s.name), ['즉석 구도', '셀카', '인물', '자연+인물', '도시+인물', '실내', '자연·풍경', '도시풍경', '도시+자연', '도시·건물', '카페', '일반']);
+  assert.deepEqual(menu.map((s) => s.name), ['즉석 구도', '셀카', '인물', '자연·인물', '도시·인물', '실내', '자연·풍경', '도시풍경', '도시·자연', '도시·건물', '카페', '일반']);
   for (const s of menu)
     for (const m of s.modes)
       if (m.key !== 'auto') for (const f of [MORE, EXAMPLES]) assert.ok(f[`${s.key}-${m.key}`]?.length > 1, s.key + '-' + m.key);

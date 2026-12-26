@@ -48,8 +48,8 @@ final class ExampleCard: UIView {
         picture.layer.cornerRadius = 10
         picture.widthAnchor.constraint(equalToConstant: 108).isActive = true
         picture.heightAnchor.constraint(equalToConstant: 144).isActive = true
-        var words = [label("지금 구도", 12, .bold, .guideYellow), label(example.title, 19, .bold, .white), label(example.text, 14, .regular, Self.soft)]
-        if !example.need.isEmpty { words.append(label("필요한 것: " + example.need, 13, .semibold, .white)) }
+        var words = [label("지금 구도", 11, .bold, .guideYellow), label(example.title, 17, .bold, .white), label(example.text, 13, .regular, Self.soft)]
+        if !example.need.isEmpty { words.append(label("필요한 것: " + example.need, 12, .semibold, .white)) }
         let side = UIStackView(arrangedSubviews: words)
         side.axis = .vertical
         side.spacing = 4
@@ -66,7 +66,7 @@ final class ExampleCard: UIView {
         }
 
         add(title: "이렇게 찍어보세요")
-        for tip in example.tips { list.addArrangedSubview(label("• " + tip, 14, .regular, Self.soft)) }
+        for tip in example.tips { list.addArrangedSubview(label("• " + tip, 13, .regular, Self.soft)) }
 
         add(title: "이런 게 있으면 바꿀 수 있어요")
         for idea in example.ideas { list.addArrangedSubview(row(idea)) }
@@ -76,7 +76,7 @@ final class ExampleCard: UIView {
 
     private func add(title: String) {
         if let last = list.arrangedSubviews.last { list.setCustomSpacing(16, after: last) }
-        list.addArrangedSubview(label(title, 14, .bold, .guideYellow))
+        list.addArrangedSubview(label(title, 13, .bold, .guideYellow))
     }
 
     private func label(_ text: String, _ size: CGFloat, _ weight: UIFont.Weight, _ color: UIColor) -> UILabel {
@@ -112,10 +112,10 @@ final class ExampleCard: UIView {
         look.titleAlignment = .leading
         look.titlePadding = 3
         var when = AttributedString(idea.when + (idea.seen && idea.draw == nil ? " · 지금 보여요" : ""))
-        when.font = .systemFont(ofSize: 13, weight: .regular)
+        when.font = .systemFont(ofSize: 12, weight: .regular)
         when.foregroundColor = idea.seen ? .guideGreen : Self.soft
         var name = AttributedString(idea.title)
-        name.font = .systemFont(ofSize: 16, weight: .semibold)
+        name.font = .systemFont(ofSize: 15, weight: .semibold)
         name.foregroundColor = .white
         look.attributedTitle = when
         look.attributedSubtitle = name

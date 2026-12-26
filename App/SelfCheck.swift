@@ -27,6 +27,8 @@ enum SelfCheck {
         brain()
         linking()
         quick(screen)
+        words()
+        modeRow()
         develop()
         let album = album()
         let guide = Guide()
@@ -38,6 +40,7 @@ enum SelfCheck {
             sizes(page.view, "앨범")
             log(texts(page.view).contains { $0.contains("좋아요") || $0.contains("맞아요") || $0.contains("눌러") }, "앨범 안내: \(texts(page.view))")
             saving(page, album) {
+                choosing(page, album)
                 page.dismiss(animated: false)
                 album.removeAll()
                 log(album.shots.isEmpty, "사진 모두 삭제")
@@ -73,6 +76,22 @@ enum SelfCheck {
                 }
             }
         }
+    }
+
+    /// '선택'을 누르면 사진 모음이 열리고, 고른 장수에 따라 버튼이 켜지고, 취소하면 사진 보기로 돌아오는지 본다
+    private static func choosing(_ page: AlbumController, _ album: AlbumStore) {
+        guard let root = page.view, let grid = all(root, PhotoGrid.self).first else { return log(false, "사진 모음") }
+        func tool(_ title: String) -> UIButton? { all(root, UIButton.self).first { $0.title(for: .normal) == title } }
+        tool("선택")?.sendActions(for: .touchUpInside)
+        root.layoutIfNeeded()
+        log(!grid.isHidden && grid.picked.isEmpty && tool("삭제")?.isEnabled == false && tool("저장")?.isEnabled == false, "선택: 고르기 전에는 삭제와 저장이 꺼짐")
+        tool("모두 선택")?.sendActions(for: .touchUpInside)
+        log(grid.picked.map(\.id) == album.shots.map(\.id) && tool("삭제")?.isEnabled == true && texts(root).contains("2장 선택"), "모두 선택: \(texts(root))")
+        sizes(root, "선택")
+        tool("모두 해제")?.sendActions(for: .touchUpInside)
+        log(grid.picked.isEmpty && texts(root).contains("사진을 고르세요"), "모두 해제")
+        tool("취소")?.sendActions(for: .touchUpInside)
+        log(grid.isHidden && tool("모두 저장") != nil && album.shots.count == 2, "취소하면 사진 보기로 돌아옴")
     }
 
     /// 갤러리가 취소, 거절, 실패로 답하면 앱의 사진이 남고, 지웠다고 답하면 함께 지워지는지 본다
@@ -136,12 +155,12 @@ enum SelfCheck {
     private static func menus(_ root: UIView) {
         guard let button = root.subviews.compactMap({ $0 as? SceneMenu }).first else { return log(false, "장면 메뉴") }
         let groups = button.menu?.children.compactMap { $0 as? UIMenu } ?? []
-        log(groups.map(\.title) == ["즉석 구도", "셀카", "인물", "자연+인물", "도시+인물", "실내", "자연·풍경", "도시풍경", "도시+자연", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
+        log(groups.map(\.title) == ["즉석 구도", "셀카", "인물", "자연·인물", "도시·인물", "실내", "자연·풍경", "도시풍경", "도시·자연", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
         button.update(scene: "wild", mode: "tiny") // 가장 긴 이름
         root.setNeedsLayout()
         root.layoutIfNeeded()
         let others = root.subviews.filter { $0 !== button && $0 is UIButton && !$0.isHidden }
-        log(button.configuration?.title == "자연+인물 · 작은 사람, 큰 자연" && !others.contains { $0.frame.intersects(button.frame) }, "긴 메뉴 이름이 다른 버튼과 겹치지 않음: \(button.frame)")
+        log(button.configuration?.title == "자연·인물 · 작은 사람, 큰 자연" && !others.contains { $0.frame.intersects(button.frame) }, "긴 메뉴 이름이 다른 버튼과 겹치지 않음: \(button.frame)")
         button.update(scene: "", mode: "auto")
         guard let brain = Brain() else { return }
         for scene in brain.menu() {
@@ -199,7 +218,7 @@ enum SelfCheck {
         log(example.made.first?.mode == "mine" && example.made.allSatisfy { $0.draw?.isEmpty == false }, "지금 화면에서 만든 구도: \(example.made.map { $0.when + " " + $0.title })")
         view.update(example, visible: true)
         let controls = view.subviews.compactMap { $0 as? UIControl }
-        log(!view.isHidden && controls.count == 2 && controls.allSatisfy { !$0.isHidden && view.bounds.contains($0.frame) }, "작은 예시 그림과 제안: \(example.hint) \(controls.map(\.frame))")
+        log(!view.isHidden && controls.count == 1 && controls.allSatisfy { !$0.isHidden && view.bounds.contains($0.frame) }, "작은 예시 그림만 보임: \(controls.map(\.frame))")
         log(!view.point(inside: CGPoint(x: view.bounds.midX, y: view.bounds.midY), with: nil), "빈 곳을 누르면 카메라가 받음")
         controls.first?.sendActions(for: .touchUpInside)
         guard let card = all(view, ExampleCard.self).first, !card.isHidden else { return log(false, "설명 카드 열기") }
@@ -210,8 +229,7 @@ enum SelfCheck {
         let words = all(card, UILabel.self).compactMap(\.text)
         log(rows.count == 3 + example.made.count && rows.allSatisfy { $0.bounds.height >= 44 && $0.bounds.width > 200 }, "제안 줄: \(rows.map(\.bounds.size)) 카드 \(card.bounds.size)")
         log(example.tips.allSatisfy { tip in words.contains { $0.contains(tip) } }, "카드 설명: \(words)")
-        let shot = UIGraphicsImageRenderer(size: root.bounds.size, format: .init(for: UITraitCollection(displayScale: 1.5))).image { root.layer.render(in: $0.cgContext) }
-        if let data = shot.jpegData(compressionQuality: 0.6) { try? data.write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "card.jpg")) }
+        picture(root, "card")
         rows.first?.sendActions(for: .touchUpInside)
         let idea = example.made.first ?? example.ideas[0]
         log(menu.configuration?.title?.hasSuffix(idea.title) == true || menu.configuration?.title?.contains("·") == true, "제안을 누르면 구도가 바뀜: \(menu.configuration?.title ?? "-")")
@@ -277,8 +295,7 @@ enum SelfCheck {
         example.isHidden = false
         paint.setNeedsDisplay()
         paint.layer.displayIfNeeded()
-        let image = UIGraphicsImageRenderer(size: root.bounds.size, format: .init(for: UITraitCollection(displayScale: 1.5))).image { root.layer.render(in: $0.cgContext) }
-        try? image.jpegData(compressionQuality: 0.6)?.write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "turn.jpg"))
+        picture(root, "turn")
         example.isHidden = true
         paint.shapes = []
     }
@@ -295,8 +312,15 @@ enum SelfCheck {
         for ratio in Ratio.allCases {
             menu.set { $0.ratio = ratio }
             root.setNeedsLayout()
-            let same = fixed(root) == before, box = stage.frame
-            log(same && abs(box.height / box.width - ratio.long) < 0.01 && root.bounds.contains(box), "비율 \(ratio.rawValue): \(box)")
+            let now = fixed(root), box = stage.frame
+            log(abs(box.height / box.width - ratio.long) < 0.01 && root.bounds.contains(box) && box.width == root.bounds.width, "비율 \(ratio.rawValue): 옆이 비지 않음 \(box)")
+            if ratio == .wide {
+                let above = zip(now, before).filter { $1.minY < 120 }, below = root.subviews.filter { $0 is UIButton && $0.frame.minY > 400 }.map(\.frame)
+                log(above.count == 3 && above.allSatisfy { $0 == $1 } && below.count == 3 && below.allSatisfy { $0.minY >= box.maxY && $0.maxY < root.bounds.height - 12 }, "16:9: 위쪽 버튼은 제자리, 촬영 버튼은 화면 아래 \(below)")
+                wideShot(screen, stage)
+            } else {
+                log(now == before, "비율 \(ratio.rawValue): 버튼은 제자리")
+            }
             sizes(root, ratio.rawValue)
         }
         menu.set { $0.ratio = .square; $0.flash = .auto; $0.grid = false }
@@ -304,6 +328,77 @@ enum SelfCheck {
         log(again.ratio == .square && again.flash == .auto && !again.grid, "비율, 플래시, 격자를 기억함")
         menu.set { $0.guide = false }
         menu.set { $0 = old }
+    }
+
+    /// 16:9에서 안내, 예시, 버튼이 서로 겹치지 않는지 본다
+    private static func wideShot(_ screen: CameraController, _ stage: UIView) {
+        guard let root = screen.view, let words = all(root, MessageView.self).first, let zoom = all(root, ZoomBar.self).first, let row = all(root, ModeBar.self).first else { return log(false, "16:9 안내") }
+        words.brief("두 걸음 물러나세요", "올려다봐서 건물이 위로 모여 보여요. 폰을 세우고 뒤로 물러나면 반듯해져요", seconds: 0.5)
+        row.update([("auto", "자동"), ("thirds", "삼분할"), ("center", "중앙"), ("full", "전신"), ("close", "클로즈업")].map { Brain.Mode(key: $0.0, name: $0.1, on: $0.0 == "thirds") })
+        for angle in [90, 0] {
+            screen.turn(to: angle)
+            root.layoutIfNeeded()
+            let text = words.convert(words.bounds, to: root)
+            log(stage.frame.contains(text) && !text.intersects(zoom.convert(zoom.bounds, to: root)) && !text.intersects(row.frame)
+                && !root.subviews.contains { $0 is UIButton && $0.frame.intersects(text) }, "16:9 \(angle)° 안내 문구가 버튼과 겹치지 않음: \(text)")
+        }
+        log(!zoom.convert(zoom.bounds, to: root).intersects(row.frame), "16:9 줌과 구도 줄이 겹치지 않음")
+        picture(root, "wide")
+        row.update([])
+    }
+    private static func picture(_ root: UIView, _ name: String) {
+        let image = UIGraphicsImageRenderer(size: root.bounds.size, format: .init(for: UITraitCollection(displayScale: 1.5))).image { root.layer.render(in: $0.cgContext) }
+        try? image.jpegData(compressionQuality: 0.6)?.write(to: URL(fileURLWithPath: NSTemporaryDirectory() + name + ".jpg"))
+    }
+
+    /// 도움말이 없거나, 노란 빛 안내로 바뀌거나, 문구가 길어도 두 줄의 자리와 높이가 그대로인지 본다
+    private static func words() {
+        let view = MessageView()
+        var tops: [[CGFloat]] = []
+        for (text, tip, light) in [("왼쪽으로 움직이세요", "", ""), ("왼쪽으로 움직이세요", "화면 끝까지 채워보세요", ""), ("왼쪽으로 움직이세요", "화면 끝까지 채워보세요", "어두워요. 밝은 곳으로 가보세요"),
+                                   ("찍으세요", "올려다봐서 건물이 위로 모여 보여요. 폰을 세우고 뒤로 물러나면 반듯해져요", "")] {
+            view.show(text, tip, light: light, ok: text == "찍으세요")
+            view.frame = CGRect(x: 0, y: 0, width: 370, height: view.height)
+            view.layoutIfNeeded()
+            let rows = all(view, PillLabel.self)
+            tops.append([view.height] + rows.flatMap { [$0.frame.minY, $0.frame.height] })
+            log(rows.count == 2 && rows.allSatisfy { $0.isHidden || $0.frame.width <= 370 && $0.frame.width > 40 } && rows[1].isHidden == (tip.isEmpty && light.isEmpty)
+                && (light.isEmpty || rows[1].text == light && rows[1].textColor == .guideYellow), "안내 두 줄: \(rows.map { "\($0.text ?? "") \($0.frame)" })")
+        }
+        log(Set(tops).count == 1, "문구가 바뀌어도 두 줄의 위아래 자리는 그대로: \(tops[0])")
+    }
+
+    /// 고른 구도가 첫째든 마지막이든 한가운데에 오는지 본다. 손으로 미는 것은 tests/ui가 본다
+    private static func modeRow() {
+        let row = ModeBar(), names = ["자동", "삼분할", "중앙", "소품과 함께", "전신"]
+        row.frame = CGRect(x: 0, y: 0, width: 402, height: 40)
+        for i in names.indices {
+            row.update([]) // 새로 만들면 움직임 없이 바로 가운데에 온다
+            row.update(names.enumerated().map { Brain.Mode(key: "\($0)", name: $1, on: $0 == i) })
+            let on = all(row, UIButton.self).filter { $0.accessibilityTraits.contains(.selected) }
+            log(on.count == 1 && on[0].title(for: .normal) == names[i] && abs(on[0].center.x - row.contentOffset.x - 201) < 1 && on[0].titleColor(for: .normal) == .guideYellow, "고른 구도가 가운데: \(names[i])")
+        }
+    }
+
+    // MARK: 밀어서 여러 장 고르기, 구도 줄 밀기 (tests/ui/DeleteTests.swift가 손가락 대신 민다)
+
+    static var dragWanted: Bool { ProcessInfo.processInfo.arguments.contains("-dragcheck") }
+    static func dragging(on screen: CameraController) {
+        guard !started, let data = UIImage(named: "cafe-center")?.jpegData(compressionQuality: 0.9) else { return }
+        started = true
+        let album = AlbumStore()
+        album.removeAll()
+        for _ in 0..<9 { _ = album.add(data, scene: "free") }
+        let label = UILabel(frame: CGRect(x: 0, y: 200, width: 400, height: 40))
+        label.textColor = .white
+        screen.view.addSubview(label)
+        if let row = all(screen.view, ModeBar.self).first {
+            row.onPick = { label.text = "고름 " + $0 }
+            row.update(["자동", "삼분할", "중앙", "전신", "상반신"].enumerated().map { Brain.Mode(key: $1, name: $1, on: $0 == 0) })
+        }
+        let page = AlbumController(album: album, guide: Guide(), outside: nil)
+        page.modalPresentationStyle = .fullScreen
+        screen.present(page, animated: false)
     }
 
     /// 비율 자르기와 배경 흐림. 깊이가 담긴 사진을 만들어 방향과 크기가 그대로인지 본다

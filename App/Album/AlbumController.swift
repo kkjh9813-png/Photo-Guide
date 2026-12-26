@@ -1,6 +1,6 @@
 import UIKit
 
-/// 찍은 사진 보기, 저장, 삭제, 구도 살펴보기
+/// 찍은 사진 보기, 여러 장 고르기, 저장, 삭제, 구도 살펴보기
 final class AlbumController: UIViewController {
     var onClose: (() -> Void)?
     private let album: AlbumStore
@@ -15,6 +15,10 @@ final class AlbumController: UIViewController {
     private let message = MessageView()
     private let film = UIScrollView()
     private let tools = UIStackView()
+    private let grid = PhotoGrid()          // '선택'을 누르면 열리는 사진 모음
+    private let choose = UIButton(type: .custom)
+    private let tally = UILabel()
+    private var choosing = false
     private let back = UIButton.round("chevron.left", "카메라로 돌아가기", size: 40)
 
     init(album: AlbumStore, guide: Guide, outside: UIImage?) {
@@ -36,8 +40,21 @@ final class AlbumController: UIViewController {
         film.showsHorizontalScrollIndicator = false
         tools.distribution = .fillProportionally
         tools.spacing = 8
-        for item in [picture, drawing, message, film, tools, back] as [UIView] { view.addSubview(item) }
+        for item in [picture, drawing, message, film, grid, tools, back, tally, choose] as [UIView] { view.addSubview(item) }
         back.addAction(UIAction { [weak self] _ in self?.close() }, for: .touchUpInside)
+        choose.setTitle("선택", for: .normal)
+        choose.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        choose.backgroundColor = UIColor(white: 0.17, alpha: 1)
+        choose.layer.cornerRadius = 18
+        choose.isHidden = outside != nil
+        choose.addAction(UIAction { [weak self] _ in if let self { self.pickMany(!self.choosing) } }, for: .touchUpInside)
+        tally.font = .systemFont(ofSize: 16, weight: .semibold)
+        tally.textColor = .white
+        tally.textAlignment = .center
+        tally.isHidden = true
+        grid.isHidden = true
+        grid.load = { [weak self] shot, done in self?.album.load(shot, side: 400, done: done) }
+        grid.onChange = { [weak self] in self?.buildTools() }
         message.onChange = { [weak self] in self?.view.setNeedsLayout() }
         guide.onStill = { [weak self] advice in
             self?.advice = advice
@@ -55,8 +72,11 @@ final class AlbumController: UIViewController {
         let safe = view.safeAreaInsets, size = view.bounds.size
         let left = safe.left + 12, width = size.width - safe.left - safe.right - 24
         back.center = CGPoint(x: left + 20, y: safe.top + 28)
+        choose.frame = CGRect(x: left + width - 52, y: safe.top + 10, width: 52, height: 36)
+        tally.frame = CGRect(x: left + 60, y: safe.top + 10, width: width - 120, height: 36)
         let bottom = size.height - max(safe.bottom, 12)
         tools.frame = CGRect(x: left, y: bottom - 44, width: width, height: 44)
+        grid.frame = CGRect(x: safe.left, y: safe.top + 56, width: size.width - safe.left - safe.right, height: tools.frame.minY - safe.top - 64)
         let strip: CGFloat = outside == nil ? 60 : 0
         film.frame = CGRect(x: 0, y: tools.frame.minY - 8 - strip, width: size.width, height: strip)
         let wide = size.width > size.height
@@ -73,9 +93,7 @@ final class AlbumController: UIViewController {
         }
         picture.frame = next
         drawing.frame = next
-        let text = message.systemLayoutSizeFitting(CGSize(width: next.width - 24, height: 0),
-                                                   withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
-        message.frame = CGRect(x: next.minX + 12, y: next.maxY - 12 - text.height, width: next.width - 24, height: text.height)
+        message.frame = CGRect(x: next.minX + 12, y: next.maxY - 12 - message.height, width: next.width - 24, height: message.height)
         if pending, let image = picture.image, fit.width > 0 {
             pending = false
             guide.beginStill(image, scene: shot?.scene ?? "", size: fit)
@@ -144,8 +162,36 @@ final class AlbumController: UIViewController {
         film.contentSize = CGSize(width: x + 6, height: 60)
     }
 
+    // MARK: 여러 장 고르기
+
+    /// 사진 모음을 열거나 닫는다. 톡 누르거나 옆으로 밀어 여러 장을 고른다
+    private func pickMany(_ on: Bool) {
+        guard on != choosing else { return }
+        choosing = on
+        if on { grid.fill(album.shots) }
+        grid.isHidden = !on
+        tally.isHidden = !on
+        back.isHidden = on
+        for item in [picture, drawing, message, film] as [UIView] { item.isHidden = on }
+        choose.setTitle(on ? "취소" : "선택", for: .normal)
+        buildTools()
+    }
+
+    private func buildPicked() {
+        let list = grid.picked, all = list.count == album.shots.count
+        tally.text = list.isEmpty ? "사진을 고르세요" : "\(list.count)장 선택"
+        add(all ? "모두 해제" : "모두 선택") { $0.grid.pickAll(!all) }
+        add("저장", main: true, on: !list.isEmpty) {
+            $0.pickMany(false)
+            $0.save(list.filter { !$0.saved })
+        }
+        add("Claude에 묻기", on: !list.isEmpty) { $0.ask(list) }
+        add("삭제", on: !list.isEmpty) { $0.confirm("고른 사진 \(list.count)장을 지울까요?", "삭제", list) }
+    }
+
     private func buildTools() {
         tools.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        if choosing { return buildPicked() }
         let many = outside == nil && album.shots.count > 1
         if let shot { add("저장", main: true) { $0.album.now(shot).saved ? $0.saveAgain(shot) : $0.save([shot]) } }
         if many { add("모두 저장") { $0.save($0.album.shots.filter { !$0.saved }) } }
@@ -154,7 +200,7 @@ final class AlbumController: UIViewController {
         if many { add("모두 삭제") { $0.confirm("앱에 있는 사진을 모두 지울까요?", "모두 삭제", $0.album.shots) } }
     }
 
-    private func add(_ title: String, main: Bool = false, _ run: @escaping (AlbumController) -> Void) {
+    private func add(_ title: String, main: Bool = false, on: Bool = true, _ run: @escaping (AlbumController) -> Void) {
         let button = UIButton(type: .custom)
         button.setTitle(title, for: .normal)
         button.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
@@ -162,6 +208,8 @@ final class AlbumController: UIViewController {
         button.setTitleColor(main ? .black : .white, for: .normal)
         button.backgroundColor = main ? .guideYellow : UIColor(white: 0.17, alpha: 1)
         button.layer.cornerRadius = 12
+        button.isEnabled = on
+        button.alpha = on ? 1 : 0.4
         button.addAction(UIAction { [weak self] _ in if let self { run(self) } }, for: .touchUpInside)
         tools.addArrangedSubview(button)
     }
@@ -194,21 +242,47 @@ final class AlbumController: UIViewController {
 
     /// 공유 창에서 Claude 앱을 고르면 사진과 질문이 함께 간다. 촬영 시각과 기기 이름은 빼고 보낸다
     private func ask() {
-        let what = ["person": "인물 사진", "selfie": "셀카", "cafe": "카페의 음료와 디저트 사진", "wild": "자연 속 인물 사진", "urban": "도시 속 인물 사진", "view": "도시 풍경 사진", "mix": "도시와 자연이 함께 있는 사진", "room": "실내 공간 사진", "land": "풍경 사진", "city": "건물과 도시 사진"][shot?.scene ?? ""] ?? "제가 찍은 사진"
-        let text = what + "이에요. 폰으로 다시 찍는다면 무엇을 바꾸면 좋을지, 지금 바로 할 수 있는 행동 3가지를 효과가 큰 순서로 짧게 알려주세요. 서는 위치, 폰 높이와 각도, 빛, 배경 정리를 봐주세요."
         guard let image = picture.image else { return }
-        let clean = UIGraphicsImageRenderer(size: image.size, format: .init(for: UITraitCollection(displayScale: 1)))
-            .jpegData(withCompressionQuality: 0.9) { _ in image.draw(at: .zero) }
-        let file = FileManager.default.temporaryDirectory.appending(path: "photo-guide.jpg")
-        do { try clean.write(to: file, options: .atomic) } catch { return message.brief("공유할 사진을 만들지 못했어요") }
+        let what = ["person": "인물 사진", "selfie": "셀카", "cafe": "카페의 음료와 디저트 사진", "wild": "자연 속 인물 사진", "urban": "도시 속 인물 사진", "view": "도시 풍경 사진", "mix": "도시와 자연이 함께 있는 사진", "room": "실내 공간 사진", "land": "풍경 사진", "city": "건물과 도시 사진"][shot?.scene ?? ""] ?? "제가 찍은 사진"
+        share([{ image }], what + "이에요. 폰으로 다시 찍는다면 무엇을 바꾸면 좋을지, " + Self.wish)
+    }
+    private func ask(_ list: [AlbumStore.Shot]) {
+        let what = list.count == 1 ? "제가 찍은 사진이에요. " : "제가 찍은 사진 \(list.count)장이에요. 가장 잘 나온 사진을 고르고, "
+        share(list.map { shot in { self.album.picture(shot, side: 1600) } }, what + "폰으로 다시 찍는다면 무엇을 바꾸면 좋을지, " + Self.wish)
+    }
+    private static let wish = "지금 바로 할 수 있는 행동 3가지를 효과가 큰 순서로 짧게 알려주세요. 서는 위치, 폰 높이와 각도, 빛, 배경 정리를 봐주세요."
+
+    private func share(_ images: [() -> UIImage?], _ text: String) {
+        var files: [URL] = []
+        for (i, read) in images.enumerated() {
+            let made: Bool = autoreleasepool { // 여러 장이어도 한 장씩만 메모리에 올린다
+                guard let image = read() else { return false }
+                let clean = UIGraphicsImageRenderer(size: image.size, format: .init(for: UITraitCollection(displayScale: 1)))
+                    .jpegData(withCompressionQuality: 0.9) { _ in image.draw(at: .zero) }
+                let file = FileManager.default.temporaryDirectory.appending(path: images.count == 1 ? "photo-guide.jpg" : "photo-guide-\(i + 1).jpg")
+                guard (try? clean.write(to: file, options: .atomic)) != nil else { return false }
+                files.append(file)
+                return true
+            }
+            if !made {
+                files.forEach { try? FileManager.default.removeItem(at: $0) }
+                return tell("공유할 사진을 만들지 못했어요")
+            }
+        }
         UIPasteboard.general.string = text
-        let sheet = UIActivityViewController(activityItems: [file, text], applicationActivities: nil)
-        sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: file) }
+        let sheet = UIActivityViewController(activityItems: files as [Any] + [text], applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, _, _, _ in files.forEach { try? FileManager.default.removeItem(at: $0) } }
         present(sheet, animated: true)
     }
 
+    /// 알림은 사진 위에 보이므로 여러 장 고르기를 닫고 알린다
+    private func tell(_ text: String, _ detail: String = "", seconds: TimeInterval = 2) {
+        pickMany(false)
+        message.brief(text, detail, seconds: seconds)
+    }
+
     private func confirm(_ question: String, _ action: String, _ list: [AlbumStore.Shot]) {
-        guard !list.contains(where: { album.saving.contains($0.id) }) else { return message.brief("저장하는 중이에요", "잠시 뒤에 다시 눌러주세요") }
+        guard !list.contains(where: { album.saving.contains($0.id) }) else { return tell("저장하는 중이에요", "잠시 뒤에 다시 눌러주세요") }
         var words: [String] = []
         if list.contains(where: album.linked) { words.append("갤러리(사진 앱)에서도 함께 지워요. 아이폰이 한 번 더 물어봐요.") }
         let old = list.filter(album.unlinked).count
@@ -226,15 +300,17 @@ final class AlbumController: UIViewController {
             guard let self else { return }
             switch answer {
             case .done: self.removed(place)
-            case .cancelled: self.message.brief("지우지 않았어요", "앱과 갤러리에 그대로 있어요")
-            case .failed: self.message.brief("지우지 못했어요", "앱과 갤러리에 그대로 있어요. 잠시 뒤에 다시 해주세요", seconds: 4)
+            case .cancelled: if !self.choosing { self.message.brief("지우지 않았어요", "앱과 갤러리에 그대로 있어요") } // 고르던 중이면 고른 것을 그대로 둔다
+            case .failed: self.tell("지우지 못했어요", "앱과 갤러리에 그대로 있어요. 잠시 뒤에 다시 해주세요", seconds: 4)
             case .denied: self.askAccess(list, place)
             }
         }
     }
 
     private func removed(_ place: Int) {
-        if album.shots.isEmpty { close() } else { open(album.shots[min(place, album.shots.count - 1)]) }
+        pickMany(false)
+        guard !album.shots.isEmpty else { return close() }
+        open(album.shots.first { $0.id == shot?.id } ?? album.shots[min(place, album.shots.count - 1)]) // 보던 사진이 남아 있으면 그대로 본다
     }
 
     /// 갤러리 권한이 없으면 앱에서만 지울지 물어본다

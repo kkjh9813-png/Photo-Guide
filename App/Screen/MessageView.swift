@@ -1,35 +1,47 @@
 import UIKit
 
-/// 안내 문구와 작은 도움말
-final class MessageView: UIStackView {
-    private let light = PillLabel(), main = PillLabel(), tip = PillLabel()
+/// 안내 문구 두 줄. 첫 줄은 안내, 둘째 줄은 도움말이고 빛 안내(노란 글씨)가 있으면 둘째 줄에 보인다.
+/// 둘째 줄이 비어도 자리를 비워 두어 첫 줄이 위아래로 움직이지 않는다
+final class MessageView: UIView {
+    private let main = PillLabel(), tip = PillLabel()
     private var holdUntil = Date.distantPast
     private var latest: (text: String, detail: String, light: String, ok: Bool)? // 알림이 끝나면 되돌릴 안내
     var onChange: (() -> Void)? // 문구가 바뀌어 크기를 다시 재야 할 때
 
     init() {
         super.init(frame: .zero)
-        axis = .vertical
-        alignment = .center
-        spacing = 6
         isUserInteractionEnabled = false
-        main.font = .systemFont(ofSize: 17, weight: .bold)
-        tip.font = .systemFont(ofSize: 13, weight: .medium)
-        light.font = .systemFont(ofSize: 13, weight: .semibold)
-        light.textColor = .guideYellow
-        light.backgroundColor = UIColor.black.withAlphaComponent(0.6)
-        for label in [light, main, tip] {
+        main.font = .systemFont(ofSize: 15, weight: .bold)
+        for label in [main, tip] {
+            label.adjustsFontSizeToFitWidth = true // 긴 문구는 줄을 늘리지 않고 조금 줄인다
+            label.minimumScaleFactor = 0.7
             label.isHidden = true
-            addArrangedSubview(label)
+            addSubview(label)
         }
     }
-    required init(coder: NSCoder) { fatalError("코드로만 만든다") }
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
 
-    /// 계속 바뀌는 안내. 빛 안내가 있으면 도움말 대신 보여 준다
+    // 사진 보기의 빛 안내는 여러 줄일 수 있다. 줄 수는 문구에 적힌 줄바꿈으로만 정한다
+    private static func lines(_ label: UILabel) -> Int { max(1, (label.text ?? "").split(separator: "\n").count) }
+    private static func height(_ label: UILabel) -> CGFloat { ceil(label.font.lineHeight * CGFloat(lines(label))) + 11 }
+    var height: CGFloat { Self.height(main) + 5 + Self.height(tip) }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        var y: CGFloat = 0
+        for label in [main, tip] {
+            let tall = Self.height(label), want = label.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: tall)).width
+            let wide = min(bounds.width, ceil(want))
+            label.frame = CGRect(x: ((bounds.width - wide) / 2).rounded(), y: y, width: wide, height: tall)
+            y += tall + 5
+        }
+    }
+
+    /// 계속 바뀌는 안내. 빛 안내가 있으면 둘째 줄에 도움말 대신 보여 준다
     func show(_ text: String, _ detail: String, light: String = "", ok: Bool = false) {
         latest = (text, detail, light, ok)
         guard Date() >= holdUntil else { return }
-        set(text, light.isEmpty ? detail : "", ok, light)
+        set(text, detail, ok, light)
     }
 
     /// 잠깐 보여 주는 알림
@@ -44,17 +56,21 @@ final class MessageView: UIStackView {
     }
 
     private func set(_ text: String, _ detail: String, _ ok: Bool, _ note: String = "") {
-        if light.text != note { light.text = note }
-        if light.isHidden != note.isEmpty { light.isHidden = note.isEmpty }
         if main.text != text {
             main.text = text
             if ok { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
         }
-        if tip.text != detail { tip.text = detail }
         main.backgroundColor = ok ? .guideGreen : UIColor.black.withAlphaComponent(0.6)
         main.textColor = ok ? .black : .white
-        if main.isHidden != text.isEmpty { main.isHidden = text.isEmpty }
-        if tip.isHidden != detail.isEmpty { tip.isHidden = detail.isEmpty }
+        main.isHidden = text.isEmpty
+        let second = note.isEmpty ? detail : note
+        if tip.text != second { tip.text = second }
+        tip.font = .systemFont(ofSize: 12, weight: note.isEmpty ? .medium : .semibold)
+        tip.textColor = note.isEmpty ? .white : .guideYellow
+        tip.backgroundColor = UIColor.black.withAlphaComponent(note.isEmpty ? 0.45 : 0.6)
+        tip.isHidden = second.isEmpty
+        for label in [main, tip] { label.numberOfLines = Self.lines(label) }
+        setNeedsLayout()
         onChange?()
     }
 }

@@ -109,10 +109,9 @@ test('안내에 카드 내용이 함께 오고, 보이는 것이 있으면 그�
   let e = pickRun('wild', 'tiny', { pose: joints(0.33, 0.6, 0.2) }).example;
   assert.equal(e.tips.length, 3);
   assert.equal(e.ideas.length, 3);
-  assert.match(e.hint, /있으면 '.+'$/);
   e = pickRun('land', 'sky', { place: { outdoor: 0.9, moon: 0.1, water_body: 0.9 }, n: 40 }).example;
   assert.equal(e.ideas[0].seen, true);
-  assert.match(e.hint, /물|강|길/);
+  assert.match(e.ideas[0].when, /물|강|길/);
   B.pick('', 'auto');
 });
 test('제안을 고르면 그 구도로 바뀐다', () => {

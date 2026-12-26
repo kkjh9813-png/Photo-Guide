@@ -21,6 +21,11 @@ final class Brain {
     }
     struct Example: Decodable, Equatable {
         let key: String, title: String, text: String
+        let need: String, tips: [String] // 필요한 것과 찍는 법
+        let ideas: [Idea], hint: String // 바꿔 볼 구도와 한 줄 제안
+    }
+    struct Idea: Decodable, Equatable { // brain/guide/ideas.js
+        let key: String, scene: String, mode: String, title: String, when: String, seen: Bool
     }
     struct Note: Decodable { // 찍은 사진에서 찾은 문제
         let key: String, text: String, tip: String

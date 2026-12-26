@@ -26,6 +26,8 @@ export const S = {
   roll: null, // 폰이 시계 방향으로 기운 각도
   props: [], // 인물과 함께 보이는 소품
   shade: null, // 인물과 배경의 밝기
+  sight: {}, // 최근에 본 것 { 이름: 본 시각 }. 제안을 고를 때 쓴다 (guide/ideas.js)
+  now: 0,
   body: null, // 찾은 사람의 크기와 위치
 };
 export const withPeople = (scene) => ['person', 'wild', 'urban'].includes(scene); // 사람을 찾아 안내하는 장면

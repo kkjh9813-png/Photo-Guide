@@ -203,13 +203,8 @@ final class CameraController: UIViewController {
             self?.camera.zoom(to: value, smooth: false)
         }
         guide.menu { [weak self] in self?.sceneMenu.fill($0) }
-        sceneMenu.onPick = { [weak self] scene, mode in
-            guard let self else { return }
-            self.sceneMenu.update(scene: scene, mode: mode)
-            self.picking = Date() // 바로 앞 화면의 늦은 답이 메뉴를 되돌리지 않게 한다
-            self.guide.pick(scene, mode)
-            if !self.guiding { self.toggleGuide() }
-        }
+        sceneMenu.onPick = { [weak self] scene, mode in self?.choose(scene, mode) }
+        example.onPick = { [weak self] scene, mode in self?.choose(scene, mode) }
         modeBar.onPick = { [weak self] key in self?.guide.mode(key) }
         shutter.addAction(UIAction { [weak self] _ in self?.shoot() }, for: .touchUpInside)
         flip.addAction(UIAction { [weak self] _ in
@@ -220,6 +215,14 @@ final class CameraController: UIViewController {
         wipe.addAction(UIAction { [weak self] _ in self?.guide.wipe() }, for: .touchUpInside)
         thumb.addAction(UIAction { [weak self] _ in self?.openAlbum() }, for: .touchUpInside)
         pick.addAction(UIAction { [weak self] _ in self?.pickPhoto() }, for: .touchUpInside)
+    }
+
+    /// 위쪽 메뉴나 설명 카드의 제안에서 구도를 골랐을 때
+    private func choose(_ scene: String, _ mode: String) {
+        sceneMenu.update(scene: scene, mode: mode)
+        picking = Date() // 바로 앞 화면의 늦은 답이 메뉴를 되돌리지 않게 한다
+        guide.pick(scene, mode)
+        if !guiding { toggleGuide() }
     }
 
     private var scene = "free"
@@ -250,7 +253,10 @@ final class CameraController: UIViewController {
         guide.setOn(guiding)
         guideButton.tintColor = guiding ? .guideYellow : .white
         modeBar.isHidden = !guiding
-        if !guiding { example.isHidden = true }
+        if !guiding {
+            example.close()
+            example.isHidden = true
+        }
     }
 
     // MARK: 촬영
@@ -413,7 +419,7 @@ extension CameraController: UIGestureRecognizerDelegate {
     // 버튼과 줌 줄 위에서는 초점 동작을 하지 않는다
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let target = touch.view else { return true }
-        return !target.isDescendant(of: zoomBar) && !(target is UIControl)
+        return !target.isDescendant(of: zoomBar) && !target.isDescendant(of: example) && !(target is UIControl)
     }
 }
 

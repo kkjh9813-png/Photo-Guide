@@ -1,4 +1,4 @@
-# 예시 그림 90장 (모두 새로 그린 것), 300x400
+# 예시 그림 120장 (모두 새로 그린 것), 300x400
 # 준비: pip install playwright && playwright install chromium   실행: python tools/art/make.py
 import os,json
 from playwright.sync_api import sync_playwright
@@ -104,7 +104,7 @@ A.update({
 'room-detail':('<path fill="#5f7f78" d="M0 0h300v400H0z"/><circle cx="50" cy="90" r="50" fill="#fff2"/><circle cx="36" cy="250" r="36" fill="#ffe9a833"/><path fill="#7d5434" d="M0 330h300v70H0z"/><circle cx="200" cy="150" r="104" fill="#ffe9a8" opacity=".3"/><path stroke="#e2a92b" stroke-width="9" d="M200 180v150"/><path fill="#e2a92b" d="M156 326h88v12h-88z"/><path fill="#ffd98a" d="M164 78h72l36 112H128z"/><path fill="#fff5" d="M176 78h16l-20 112h-26z"/><g transform="rotate(-4 70 340)"><rect x="24" y="312" width="86" height="14" rx="2" fill="#38617a"/><rect x="30" y="298" width="76" height="14" rx="2" fill="#d98a78"/></g>','t'),
 })
 
-from stories import pictures  # 흔하지 않은 구도 46장
+from stories import pictures  # 흔하지 않은 구도 76장
 A.update(pictures(globals()))
 
 G={'t':([100,200],[133.3,266.7]),'c':([150],[144]),'f':([150],[48,348]),'x':([150],[200]),'h':([100,200],[200]),'a':([150],[180]),'c2':([150],[224]),'l':([150],[256]),'o':([150],[360]),'d':([150],[220]),'pc':([150],[160]),'ph':([150],[144]),'pb':([150],[232]),'cs':([150],[220]),'r':([150],[168]),'v':([150],[])}

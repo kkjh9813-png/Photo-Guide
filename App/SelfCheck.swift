@@ -20,6 +20,7 @@ enum SelfCheck {
         log(screen.view.window != nil, "카메라 화면이 뜸 \(screen.view.bounds.size)")
         sizes(screen.view, "카메라")
         menus(screen.view)
+        card(screen.view)
         brain()
         let album = album()
         let guide = Guide()
@@ -94,6 +95,39 @@ enum SelfCheck {
             }
         }
         log(true, "메뉴의 모든 구도를 한 번씩 고름")
+    }
+
+    /// 왼쪽 위 그림을 누르면 설명 카드가 열리고, 제안을 누르면 그 구도로 바뀌는지 본다
+    private static func card(_ root: UIView) {
+        func all<T: UIView>(_ view: UIView, _ kind: T.Type) -> [T] { view.subviews.flatMap { ((($0 as? T).map { [$0] }) ?? []) + all($0, kind) } }
+        guard let view = all(root, ExampleView.self).first, let menu = all(root, SceneMenu.self).first, let brain = Brain() else { return log(false, "예시 그림") }
+        brain.pick("land", "sky")
+        guard let plan = brain.plan() else { return log(false, "plan") }
+        var look = Brain.Look()
+        look.poseDone = plan.pose
+        look.city = [180, 240]
+        look.land = [120, 160]
+        guard let example = brain.step(look, city: nil, land: [UInt8](repeating: 120, count: 120 * 160 * 4))?.example else { return log(false, "카드 내용") }
+        view.update(example, visible: true)
+        let controls = view.subviews.compactMap { $0 as? UIControl }
+        log(!view.isHidden && controls.count == 2 && controls.allSatisfy { !$0.isHidden && view.bounds.contains($0.frame) }, "작은 예시 그림과 제안: \(example.hint) \(controls.map(\.frame))")
+        log(!view.point(inside: CGPoint(x: view.bounds.midX, y: view.bounds.midY), with: nil), "빈 곳을 누르면 카메라가 받음")
+        controls.first?.sendActions(for: .touchUpInside)
+        guard let card = all(view, ExampleCard.self).first, !card.isHidden else { return log(false, "설명 카드 열기") }
+        card.alpha = 1
+        root.layoutIfNeeded()
+        card.layoutIfNeeded()
+        let rows = all(card, UIButton.self).filter { $0.accessibilityLabel?.contains("이 구도로") == true }
+        let words = all(card, UILabel.self).compactMap(\.text)
+        log(rows.count == 3 && rows.allSatisfy { $0.bounds.height >= 44 && $0.bounds.width > 200 }, "제안 세 줄: \(rows.map(\.bounds.size)) 카드 \(card.bounds.size)")
+        log(example.tips.allSatisfy { tip in words.contains { $0.contains(tip) } }, "카드 설명: \(words)")
+        let shot = UIGraphicsImageRenderer(size: root.bounds.size, format: .init(for: UITraitCollection(displayScale: 1.5))).image { root.layer.render(in: $0.cgContext) }
+        if let data = shot.jpegData(compressionQuality: 0.6) { try? data.write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "card.jpg")) }
+        rows.first?.sendActions(for: .touchUpInside)
+        let idea = example.ideas[0]
+        log(menu.configuration?.title?.hasSuffix(idea.title) == true || menu.configuration?.title?.contains("·") == true, "제안을 누르면 구도가 바뀜: \(menu.configuration?.title ?? "-")")
+        menu.onPick?("", "auto")
+        view.isHidden = true
     }
 
     /// 찍은 사진이 앱에 남고 사진 앱에도 바로 저장되는지 본다

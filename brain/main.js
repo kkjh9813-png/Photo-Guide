@@ -13,6 +13,7 @@ import { measureLight, sharpness, liveNote, photoNotes } from './guide/light.js'
 import { forgetAuto, shot, announce } from './guide/auto.js';
 import { exampleFor } from './guide/examples.js';
 import { coach, rotate } from './guide/coach.js';
+import { explain, remember } from './guide/ideas.js';
 import { PROPS, shade } from './guide/snap.js';
 let shown = null, // 지금 보이는 안내
   cand = '',
@@ -112,7 +113,7 @@ const answer = (p, d) =>
     settled: S.settled,
     marked: S.marks.length + S.taps.length > 0,
     light: (S.guide && S.view === 'live' && light?.text) || '',
-    example: exampleFor(S, d),
+    example: explain(exampleFor(S, d)),
   });
 
 // 직접 고른 장면과 구도로 되돌린다
@@ -126,6 +127,7 @@ globalThis.brain = {
   // 화면이 바뀔 때: view는 live 또는 still, scene은 사진에 적어 둔 장면(없으면 빈 글자)
   begin(view, scene) {
     S.view = view;
+    S.sight = {};
     S.mode = 'auto';
     fixed = SCENES[scene] ? scene : null;
     fresh = true;
@@ -169,12 +171,12 @@ globalThis.brain = {
     const more = nextProbe();
     asked = {
       pose: withPeople(S.scene) || more === 'pose',
-      things: S.scene === 'cafe' || more === 'things' || (S.mode === 'flow' && bright),
+      things: S.scene === 'cafe' || more === 'things' || turn % 12 === 7 || (S.mode === 'flow' && bright),
       city: ['city', 'room', 'view'].includes(S.scene) || more === 'out',
       land: ['cafe', 'land', 'free', 'mix', 'wild', 'urban'].includes(S.scene) || more === 'out',
       light: bright,
       face: bright && withPeople(S.scene),
-      place: more === 'out', // 실내인지 바깥인지
+      place: more === 'out' || turn % 12 === 4, // 실내인지 바깥인지
       subject: turn % 6 === 1 && !S.marks.length && !withPeople(S.scene) && S.scene !== 'cafe', // 눈에 띄는 것
     };
     return JSON.stringify(asked);
@@ -186,6 +188,7 @@ globalThis.brain = {
     Object.assign(S, { ar: q.ar, W: q.W, H: q.H, zoom: q.zoom, low: q.low ?? 1, zooming: q.zooming, guide: q.guide });
     S.down = q.down ?? null;
     S.roll = q.roll ?? null;
+    S.now = now;
     if (!S.guide) return answer(null, null);
     const got = {};
     if (q.poseDone) note.pose((got.body = toLandmarks(q.pose || fromFace(q.faces), S.ar)));
@@ -198,7 +201,11 @@ globalThis.brain = {
     if (land && asked.light && S.view === 'live')
       watchLight(S.mode === 'sil' ? null : liveNote(measureLight(land, q.land[0], q.land[1], q.faces || []), q.iso || 0, q.shutter || 0));
     if (land && asked.land) got.land = read(land, q.land[0], q.land[1], false);
-    if (q.place) note.place(q.place);
+    if (q.place) {
+      note.place(q.place);
+      remember(Object.keys(q.place).filter((k) => q.place[k] >= 0.35));
+    }
+    if (got.things) remember(got.things.filter((d) => d.score >= 0.4).map((d) => d.key));
     if (q.subject) offer(q.subject, now);
     if (got.city && got.land) note.out(got.city, got.land);
     if (S.view === 'still') {

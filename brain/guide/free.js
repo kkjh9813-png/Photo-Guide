@@ -1,7 +1,8 @@
 // 일반: 누른 곳(또는 하늘 위로 솟은 것)을 삼분할점이나 가운데로
 import { near, move, done, ask, needTele, needTop } from './common.js';
-export const modes = { auto: { name: '자동' }, thirds: { name: '삼분할' }, center: { name: '중앙' }, close: { name: '확대' }, top: { name: '바로 위에서' } };
-export const autoList = () => ['auto', 'close', 'center', 'top'];
+import { names } from './stories.js';
+export const modes = { auto: { name: '자동' }, thirds: { name: '삼분할' }, center: { name: '중앙' }, close: { name: '확대' }, top: { name: '바로 위에서' }, ...names('free') };
+export const autoList = () => ['auto', 'close', 'lone', 'color', 'center', 'repeat', 'top', 'through'];
 const TIP = {
   center: '배경이 단순할 때 가운데가 힘이 있어요',
   close: '꽃이나 작은 물건은 화면을 채울 만큼 크게 담아보세요',

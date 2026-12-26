@@ -1,7 +1,7 @@
 // 사진가들의 촬영 원칙에서 뽑은 조언. 출처는 docs/advice-sources.md에 있다
 // 1) coach: 폰이 직접 잰 값(기울기, 얼굴 크기, 관절 위치, 물건 종류)으로 지금 고칠 점을 말한다
 // 2) MORE: 고칠 점이 없을 때 구도에 맞는 조언을 번갈아 보여 준다
-import { pack } from './stories.js';
+import { pack, STORIES } from './stories.js';
 export const RULE = {
   tall: 45, // 높이가 있는 음식은 이 각도보다 낮게 (0 정면 · 90 바로 위)
   flat: 72, // 납작한 음식은 이 각도보다 높게
@@ -50,6 +50,7 @@ function person(l, use, faces, zoom, down) {
 }
 // x: { scene, use, items, body, faces, zoom, down }. down은 폰이 아래를 보는 각도이고 모르면 null
 export function coach(x) {
+  if (STORIES[x.scene]?.[x.use]?.down) return null; // 각도를 정해 둔 구도는 stories.js가 안내한다
   if (x.scene === 'cafe') return food(x.items, x.down, x.use);
   if (x.scene === 'person') return person(x.body, x.use, x.faces, x.zoom, x.down);
   if (x.scene === 'city' && !['alley', 'up'].includes(x.use) && x.down !== null && x.down < RULE.building)

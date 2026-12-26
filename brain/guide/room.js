@@ -1,5 +1,6 @@
 // 실내: 폰 세우기 → 세로선 기울기 → 누른 곳의 자리
 import { side, turn, move, done, ask, needTele, needWide } from './common.js';
+import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
   center: { name: '정면' },
@@ -9,8 +10,9 @@ export const modes = {
   window: { name: '창가' },
   door: { name: '문틀 액자' },
   detail: { name: '소품 확대' },
+  ...names('room'),
 };
-export const autoList = () => ['center', 'wide', 'corner', 'detail', 'window', 'door'];
+export const autoList = () => ['center', 'wide', 'empty', 'corner', 'beam', 'floor', 'detail', 'window', 'door', 'curtain'];
 const TIP = {
   center: '벽을 마주 보고 서면 방이 반듯하고 정돈돼 보여요',
   thirds: '가구나 조명을 한쪽에 두고 반대쪽은 비워보세요',

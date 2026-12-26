@@ -48,7 +48,7 @@
 
 실내 구도 7가지도 같은 방식으로 널리 알려진 촬영 상식(세로선 세우기, 벽 정면이나 모서리에서 찍기, 창문 빛, 문틀 액자)을 새로 썼다. 폰을 세우는 기준 10°는 어림값이고 `room.js`에서 바꾼다.
 
-## 흔하지 않은 구도 46가지 (`brain/guide/stories.js`)
+## 흔하지 않은 구도 76가지 (`brain/guide/stories.js`)
 
 사진가와 수상작을 다룬 글에서 **구도의 원리만** 참고해 새로 썼다. 사진은 가져오지 않았고 예시 그림은 모두 새로 그렸다.
 이 작업 환경에서는 아래 글의 원문 페이지가 열리지 않아 **검색 결과에 나온 요약만** 확인했다(2026-12-26). 표에 없는 구도는 널리 알려진 촬영 상식을 바탕으로 썼다. 크기, 각도, 배율은 앱에 맞게 정한 어림값이다.
@@ -67,3 +67,12 @@
 | 물웅덩이 도시, 물에 뜬 하늘 | 렌즈를 물 가까이 대기, 비친 하늘과 떠 있는 잎 | [Photogpedia](https://photogpedia.com/phone-photography-ideas/), [Pictours](https://pictours.ie/the-unexpected-phone-photography-trick-that-instantly-improves-your-shots-use-a-reflection-surface/) |
 | 건물 끝에 걸린 달 | 멀리 물러나 확대하고 달이나 해를 뒤에 두기 | [Focal Fun](https://focalfun.com/iphone-camera-tricks/) |
 | 빌딩 앞 한 그루, 틈에서 핀 꽃, 반은 숲 반은 도시 | 자연물과 인공물의 대비 | [Fstoppers](https://fstoppers.com/education/ultimate-guide-composition-part-two-beyond-basics-32902) |
+
+2026-12-26에 더한 30가지(인물 12, 카페 6, 실내 6, 일반 6)는 다음을 참고했다. 사용자가 준 [게시물](https://www.instagram.com/p/Dg2n9UVErGT/)은 열리지 않아 이번에 확인하지 못했고, 위 "스냅 구도" 표에 적힌 원칙과 아래 글의 검색 요약을 바탕으로 비슷한 분위기로 새로 썼다. 표에 없는 것은 널리 알려진 촬영 상식이다.
+
+| 앱의 구도 | 참고한 원리 | 출처 |
+| --- | --- | --- |
+| 거울 속 얼굴, 거울 속 방 | 등진 사람의 어깨 너머로 거울 속 얼굴에 초점, 비스듬히 서기 | [Adorama](https://www.adorama.com/alc/mirror-photography-ideas-tips-and-examples) |
+| 문틈 엿보기, 방 너머 방 | 문을 액자로 써서 시선 모으기 | [SLR Lounge](https://www.slrlounge.com/portrait-photography/) |
+| 어깨 너머 | 앞쪽에 다른 사람을 걸쳐 주인공으로 시선 보내기 | [Digital Photography School](https://digital-photography-school.com/6-creative-composition-techniques-boost-your-images/) |
+| 멈춘 한 사람 | 한 사람은 멈추고 둘레만 움직이기 | [Digital Camera World](https://www.digitalcameraworld.com/uk/tutorials/home-photography-ideas-motion-blur-portraiture) |

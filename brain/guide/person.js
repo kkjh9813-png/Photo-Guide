@@ -1,6 +1,7 @@
 // 인물: 몸의 관절 좌표(0~1)로 크기와 위치를 맞춘다
 import { move, phone, step, done, betterZoom } from './common.js';
 import { SNAP } from './snap.js';
+import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
   thirds: { name: '삼분할', size: [0.5, 0.92], tip: '바라보는 쪽에 여백을 남기면 사진이 편안해 보여요' },
@@ -8,6 +9,7 @@ export const modes = {
   full: { name: '전신', size: [0.58, 0.78], tip: '폰을 허리 높이로 낮추면 다리가 길어 보여요' },
   bg: { name: '배경 속 인물', size: [0.22, 0.42], tip: '사람은 작게, 배경은 넓게 담아요' },
   ...SNAP, // 스냅 구도 (snap.js)
+  ...names('person'),
 };
 const PEOPLE = modes;
 const seen = (p) => p && (p.visibility ?? 1) > 0.5 && p.x > -0.02 && p.x < 1.02 && p.y > -0.02 && p.y < 1.01;
@@ -46,7 +48,7 @@ export const pickMode = (m) => (m.full ? (m.h < 0.45 ? 'bg' : 'full') : m.head >
 // 자동에서 차례로 권할 구도. 첫 번째가 지금 화면에 가장 어울리는 것
 export const autoList = (m) => [
   pickMode(m),
-  ...(m.full ? (m.h < 0.45 ? ['line', 'back', 'full', 'low'] : ['low', 'back', 'bg', 'close', 'dutch']) : ['close', 'center', 'gaze', 'high', 'thirds']),
+  ...(m.full ? (m.h < 0.45 ? ['line', 'step', 'back', 'sit', 'full', 'low'] : ['low', 'wind', 'back', 'sit', 'bg', 'close', 'dutch']) : ['close', 'half', 'gaze', 'window', 'high', 'center', 'thirds']),
 ];
 
 // st: 직전 상태(흔들림 방지용) {side, ok}

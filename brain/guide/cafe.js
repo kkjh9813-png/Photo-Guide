@@ -1,5 +1,6 @@
 // 카페: 전체 크기 → 전체 위치(폰을 움직임) → 물건 하나씩
 import { near, move, step, done, betterZoom, ask, needTele, needTop } from './common.js';
+import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
   center: { name: '중앙' },
@@ -9,6 +10,7 @@ export const modes = {
   close: { name: '확대' },
   top: { name: '바로 위에서' },
   side: { name: '옆에서' },
+  ...names('cafe'),
 };
 // 인식 모델이 아는 물건과 화면에 보일 이름. 여기에 없는 물건은 무시한다
 export const THINGS = {
@@ -80,7 +82,7 @@ const perms = (n) =>
         ];
 // 자동에서 차례로 권할 구도 (n은 찾은 물건 수)
 export const autoList = (n) =>
-  n < 1 ? ['auto'] : n === 1 ? ['center', 'close', 'thirds', 'side'] : n === 2 ? ['diag', 'close', 'top', 'thirds'] : ['tri', 'top', 'close'];
+  n < 1 ? ['auto'] : n === 1 ? ['center', 'close', 'crop', 'thirds', 'glow', 'side', 'shadow'] : n === 2 ? ['diag', 'close', 'top', 'crop', 'thirds'] : ['tri', 'top', 'close', 'crop'];
 const GROUP = { center: 0.52, close: 0.5, top: 0.5, side: 0.55 }; // 물건 전체를 가운데로. 숫자는 세로 자리
 export function advise(items, mode, zoom, st, x) {
   const s = st.ok ? 1.6 : 1,

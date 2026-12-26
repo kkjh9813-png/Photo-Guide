@@ -1,5 +1,4 @@
 #if DEBUG
-import AVFoundation
 import CoreImage
 import ImageIO
 import Photos
@@ -310,7 +309,7 @@ enum SelfCheck {
     /// 비율 자르기와 배경 흐림. 깊이가 담긴 사진을 만들어 방향과 크기가 그대로인지 본다
     private static func develop() {
         // 줄무늬 바탕. 왼쪽 위 구석만 빨갛다 (원본 화소 기준)
-        func photo(_ turn: Int, depth: Bool) -> Data? {
+        func photo(_ turn: Int) -> Data? {
             let w = 1600, h = 1200
             guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                     bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
@@ -323,54 +322,19 @@ enum SelfCheck {
             let out = NSMutableData()
             guard let image = c.makeImage(), let target = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return nil }
             CGImageDestinationAddImage(target, image, [kCGImagePropertyOrientation: turn] as CFDictionary)
-            guard CGImageDestinationFinalize(target) else { return nil }
-            return depth ? deepen(image, turn) : out as Data
+            return CGImageDestinationFinalize(target) ? out as Data : nil
         }
-        // 가운데만 가까운 깊이를 사진에 함께 담는다. 몇 가지 방법 가운데 아이폰이 읽을 수 있는 것을 쓴다
-        func deepen(_ image: CGImage, _ turn: Int) -> Data? {
-            let dw = 400, dh = 300, row = dw * 2
-            var near = [Float16](repeating: 0.2, count: dw * dh)
-            for y in 75..<225 { for x in 100..<300 { near[y * dw + x] = 2 } }
-            let bytes = near.withUnsafeBytes { Data($0) }
-            let shape: [CFString: Any] = [kCGImagePropertyPixelFormat: kCVPixelFormatType_DisparityFloat16, kCGImagePropertyWidth: dw, kCGImagePropertyHeight: dh, kCGImagePropertyBytesPerRow: row]
-            let note = CGImageMetadataCreateMutable()
-            CGImageMetadataRegisterNamespaceForPrefix(note, "http://ns.apple.com/depthData/1.0/" as CFString, "depthData" as CFString, nil)
-            for (key, value) in [("Accuracy", "relative"), ("Filtered", "true"), ("Quality", "high"), ("DepthDataVersion", "65538")] {
-                if !CGImageMetadataSetValueWithPath(note, nil, "depthData:\(key)" as CFString, value as CFString) { print("CHECK 깊이 설명 못 씀", key) }
-            }
-            var info: [CFString: Any] = [kCGImageAuxiliaryDataInfoData: bytes, kCGImageAuxiliaryDataInfoDataDescription: shape]
-            func write(_ kind: CFString, _ extra: [AnyHashable: Any]) -> Data? {
-                let out = NSMutableData()
-                guard let target = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return nil }
-                CGImageDestinationAddImage(target, image, [kCGImagePropertyOrientation: turn] as CFDictionary)
-                CGImageDestinationAddAuxiliaryDataInfo(target, kind, extra as CFDictionary)
-                return CGImageDestinationFinalize(target) ? out as Data : nil
-            }
-            var made: [(String, Data?)] = [("그대로", write(kCGImageAuxiliaryDataTypeDisparity, info))]
-            info[kCGImageAuxiliaryDataInfoMetadata] = note
-            made.append(("설명과 함께", write(kCGImageAuxiliaryDataTypeDisparity, info)))
-            do {
-                let depth = try AVDepthData(fromDictionaryRepresentation: info)
-                var kind: NSString?
-                let extra = depth.dictionaryRepresentation(forAuxiliaryDataType: &kind)
-                if let extra, let kind { made.append(("깊이 자료", write(kind, extra))) }
-                let picture = CIImage(cgImage: image).settingProperties([kCGImagePropertyOrientation as String: turn])
-                made.append(("그림 도구", CIContext().jpegRepresentation(of: picture, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [.avDepthData: depth])))
-            } catch { print("CHECK 깊이 자료 오류", error) }
-            var best: Data?
-            for (name, data) in made {
-                let source = data.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
-                let has = source.map { CGImageSourceCopyAuxiliaryDataInfoAtIndex($0, 0, kCGImageAuxiliaryDataTypeDisparity) != nil } ?? false
-                let filter = data.flatMap { CIContext().depthBlurEffectFilter(forImageData: $0, options: nil) }
-                if turn == 1 { print("CHECK 깊이 사진 \(name): 크기 \(data?.count ?? 0) 깊이 \(has) 흐림 도구 \(filter != nil) 결과 \(filter?.outputImage?.extent ?? .zero)") }
-                if best == nil, has, filter?.outputImage != nil { best = data }
-            }
-            if turn == 1 {
-                let flat = CIImage(bitmapData: bytes, bytesPerRow: row, size: CGSize(width: dw, height: dh), format: .Lh, colorSpace: nil)
-                let filter = CIContext().depthBlurEffectFilter(for: CIImage(cgImage: image), disparityImage: flat, portraitEffectsMatte: nil, orientation: .up, options: nil)
-                print("CHECK 깊이 따로 넣기: 흐림 도구 \(filter != nil) 결과 \(filter?.outputImage?.extent ?? .zero)")
-            }
-            return best ?? made.compactMap(\.1).last
+        // 원본 화소 기준으로 box(0~1, 왼쪽 위부터) 안만 가까운 깊이
+        func near(_ box: CGRect) -> Develop.Depth? {
+            var made: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 400, 300, kCVPixelFormatType_DisparityFloat16, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &made)
+            guard let made else { return nil }
+            CVPixelBufferLockBaseAddress(made, [])
+            defer { CVPixelBufferUnlockBaseAddress(made, []) }
+            let row = CVPixelBufferGetBytesPerRow(made) / 2
+            guard let cell = CVPixelBufferGetBaseAddress(made)?.assumingMemoryBound(to: Float16.self) else { return nil }
+            for y in 0..<300 { for x in 0..<400 { cell[y * row + x] = box.contains(CGPoint(x: Double(x) / 400, y: Double(y) / 300)) ? 2 : 0.2 } }
+            return Develop.Depth(map: made, person: nil)
         }
         /// 보이는 방향으로 세운 그림의 화소. 자리는 0~1
         func look(_ data: Data) -> (size: CGSize, red: (Double, Double) -> Bool, rough: (Double, Double) -> Double)? {
@@ -394,21 +358,31 @@ enum SelfCheck {
         // 방향 6은 오른쪽으로 90°, 3은 180° 돌려 보이는 사진. 빨간 구석이 어디에 보여야 하는지
         let corners: [Int: (Double, Double)] = [1: (0.05, 0.05), 6: (0.95, 0.05), 3: (0.95, 0.95), 8: (0.05, 0.95)]
         for (turn, corner) in corners.sorted(by: { $0.key < $1.key }) {
-            guard let plain = photo(turn, depth: false), let wide = look(Develop.finish(plain, ratio: .wide, blur: false).data),
-                  let square = look(Develop.finish(plain, ratio: .square, blur: false).data) else { log(false, "비율 자르기 \(turn)"); continue }
+            guard let plain = photo(turn), let wide = look(Develop.finish(plain, ratio: .wide, depth: nil).data),
+                  let square = look(Develop.finish(plain, ratio: .square, depth: nil).data) else { log(false, "비율 자르기 \(turn)"); continue }
             let long = max(wide.size.width, wide.size.height) / min(wide.size.width, wide.size.height)
-            log(Develop.finish(plain, ratio: .normal, blur: false).data == plain, "4:3은 카메라가 준 사진 그대로")
+            log(Develop.finish(plain, ratio: .normal, depth: nil).data == plain, "4:3은 카메라가 준 사진 그대로")
             log(abs(long - 16 / 9) < 0.01 && square.size.width == square.size.height && wide.red(corner.0, corner.1) && square.red(corner.0, corner.1)
                 && (wide.size.width > wide.size.height) == (turn == 1 || turn == 3), "비율 자르기, 방향 \(turn): \(wide.size) \(square.size)")
-            guard let deep = photo(turn, depth: true) else { log(false, "깊이 사진 만들기"); continue }
-            let made = Develop.finish(deep, ratio: .normal, blur: true)
-            guard let before = look(deep), let after = look(made.data) else { log(false, "배경 흐림 열기"); continue }
+            guard let deep = near(CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)) else { log(false, "깊이 만들기"); continue }
+            let made = Develop.finish(plain, ratio: .normal, depth: deep)
+            guard let before = look(plain), let after = look(made.data) else { log(false, "배경 흐림 열기"); continue }
             print("CHECK 배경 흐림 방향 \(turn) 됨 \(made.blurred) 크기 \(before.size)→\(after.size) 바탕 \(before.rough(0.5, 0.9))→\(after.rough(0.5, 0.9)) 가운데 \(before.rough(0.5, 0.5))→\(after.rough(0.5, 0.5))")
             log(made.blurred && after.size == before.size && after.red(corner.0, corner.1), "배경을 흐려도 크기와 방향이 그대로 \(turn)")
             log(after.rough(0.5, 0.9) < before.rough(0.5, 0.9) * 0.7 && after.rough(0.5, 0.5) > before.rough(0.5, 0.5) * 0.7, "바탕만 흐려지고 가운데는 또렷함 \(turn)")
         }
-        let flat = photo(1, depth: false) ?? Data()
-        log(Develop.finish(flat, ratio: .normal, blur: true).data == flat, "깊이가 없으면 보통 사진 그대로")
+        // 주인공이 왼쪽에 있을 때 어디에 초점이 맞는지
+        let left = CGRect(x: 0.05, y: 0.4, width: 0.25, height: 0.3)
+        if let plain = photo(1), let deep = near(left), let sharp = UIImage(data: plain)?.cgImage {
+            let filter = CIContext().depthBlurEffectFilter(for: CIImage(cgImage: sharp), disparityImage: CIImage(cvPixelBuffer: deep.map), portraitEffectsMatte: nil, orientation: .up, options: nil)
+            print("CHECK 흐림 설정", filter?.inputKeys.filter { !$0.contains("Image") }.map { "\($0)=\(String(describing: filter?.value(forKey: $0)).prefix(50))" } ?? [])
+            let far = CGRect(x: 0.7, y: 0.4, width: 0.2, height: 0.2)
+            func big(_ r: CGRect) -> CGRect { CGRect(x: r.minX * 1600, y: r.minY * 1200, width: r.width * 1600, height: r.height * 1200) }
+            for (name, focus) in [("없음", nil), ("0~1 가까운 곳", left), ("0~1 먼 곳", far), ("화소 가까운 곳", big(left)), ("화소 먼 곳", big(far))] as [(String, CGRect?)] {
+                guard let out = Develop.soften(sharp, deep, 1, focus: focus), let seen = look(UIImage(cgImage: out).jpegData(compressionQuality: 1) ?? Data()) else { print("CHECK 초점", name, "실패"); continue }
+                print("CHECK 초점 \(name): 가까운 곳 \(seen.rough(0.17, 0.55)) 먼 곳 \(seen.rough(0.8, 0.5))")
+            }
+        }
     }
 
     /// 연속 촬영한 사진이 모두 앱에 남고, 끝난 뒤 사진 앱에도 모두 저장되는지 본다

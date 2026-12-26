@@ -307,6 +307,9 @@ final class Camera: NSObject {
             if self.photoOutput.supportedFlashModes.contains(flash) { settings.flashMode = flash }
             settings.isDepthDataDeliveryEnabled = self.photoOutput.isDepthDataDeliveryEnabled
             settings.isPortraitEffectsMatteDeliveryEnabled = self.photoOutput.isPortraitEffectsMatteDeliveryEnabled
+            // 깊이는 배경을 흐릴 때만 쓰고 사진 파일에는 남기지 않는다
+            settings.embedsDepthDataInPhoto = false
+            settings.embedsPortraitEffectsMatteInPhoto = false
             self.take(settings, Job(ratio: ratio, burst: false, portrait: self.portrait))
         }
     }
@@ -383,9 +386,11 @@ extension Camera: AVCapturePhotoCaptureDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         let job = jobLock.withLock { jobs[photo.resolvedSettings.uniqueID] } ?? Job(ratio: .normal, burst: false, portrait: false)
         let data = error == nil ? photo.fileDataRepresentation() : nil
-        let deep = photo.depthData != nil
+        let depth: Develop.Depth? = job.portrait ? photo.depthData.map {
+            Develop.Depth(map: $0.converting(toDepthDataType: kCVPixelFormatType_DisparityFloat16).depthDataMap, person: photo.portraitEffectsMatte?.mattingImage)
+        } : nil
         finishing.async {
-            let made = data.map { Develop.finish($0, ratio: job.ratio, blur: job.portrait && deep) }
+            let made = data.map { Develop.finish($0, ratio: job.ratio, depth: depth) }
             DispatchQueue.main.async {
                 if let data, let made {
                     self.onPhoto?(Shot(data: made.data, source: data, burst: job.burst, portrait: job.portrait, blurred: made.blurred))

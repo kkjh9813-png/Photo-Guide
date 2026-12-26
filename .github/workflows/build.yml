@@ -60,3 +60,8 @@ jobs:
           xcrun simctl launch --console-pty "$ID" com.photoguide.camera -selfcheck "$PWD/tests/photos" > check.log 2>&1 || true
           grep -E "CHECK|오류|못함|Fatal|error|crash|constraint" check.log | head -150
           grep -q "CHECK DONE 실패 0개" check.log
+      - name: 맥에서 사람 인식 확인
+        continue-on-error: true
+        run: |
+          swiftc -swift-version 5 -D DEBUG App/Guide/Eyes.swift tests/mac/main.swift -o /tmp/eyes
+          /tmp/eyes tests/photos/astronaut.jpg

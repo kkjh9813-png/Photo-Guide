@@ -1,5 +1,6 @@
 #if DEBUG
-import AVFoundation
+import CoreImage
+import ImageIO
 import Photos
 import UIKit
 
@@ -257,7 +258,29 @@ enum SelfCheck {
             log(fixed(root) == before && zoom.frame == bar && abs(abs(spin) - CGFloat(abs(angle))) < 1, "\(angle)° 돌려도 버튼은 제자리")
             log(stage.bounds.insetBy(dx: -1, dy: -1).contains(text) && !text.intersects(bar) && (text.width < text.height) == (abs(angle) == 90), "\(angle)° 안내 문구 자리: \(place)")
             sizes(root, "\(angle)°")
+            if angle == 90 { snap(root, over) }
         }
+    }
+
+    /// 가로로 든 화면을 그림으로 남긴다. 눈으로 볼 때 쓴다
+    private static func snap(_ root: UIView, _ over: UIView) {
+        guard let brain = Brain(), let paint = all(over, GuideView.self).first, let example = all(over, ExampleView.self).first else { return }
+        brain.pick("land", "sky")
+        var look = Brain.Look()
+        look.W = over.bounds.width
+        look.H = over.bounds.height
+        look.ar = 4.0 / 3
+        look.land = [160, 120]
+        _ = brain.plan()
+        let half = (0..<120).flatMap { y in [UInt8](repeating: y > 60 ? 60 : 200, count: 160 * 4) }
+        if let advice = brain.step(look, city: nil, land: half) { paint.shapes = advice.draw }
+        example.isHidden = false
+        paint.setNeedsDisplay()
+        paint.layer.displayIfNeeded()
+        let image = UIGraphicsImageRenderer(size: root.bounds.size, format: .init(for: UITraitCollection(displayScale: 1.5))).image { root.layer.render(in: $0.cgContext) }
+        try? image.jpegData(compressionQuality: 0.6)?.write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "turn.jpg"))
+        example.isHidden = true
+        paint.shapes = []
     }
 
     /// 왼쪽 위 설정 메뉴: 항목이 다 있고, 비율을 바꿔도 버튼이 움직이지 않는지 본다
@@ -299,20 +322,24 @@ enum SelfCheck {
             let out = NSMutableData()
             guard let image = c.makeImage(), let target = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return nil }
             CGImageDestinationAddImage(target, image, [kCGImagePropertyOrientation: turn] as CFDictionary)
-            if depth {
-                let dw = 400, dh = 300
-                var near = [Float](repeating: 0.2, count: dw * dh) // 가운데만 가깝다
-                for y in 75..<225 { for x in 100..<300 { near[y * dw + x] = 2 } }
-                let info: [AnyHashable: Any] = near.withUnsafeBytes {
-                    [kCGImageAuxiliaryDataInfoData as String: Data($0),
-                     kCGImageAuxiliaryDataInfoDataDescription as String: ["PixelFormat": kCVPixelFormatType_DisparityFloat32, "Width": dw, "Height": dh, "BytesPerRow": dw * 4]]
-                }
-                guard let made = try? AVDepthData(fromDictionaryRepresentation: info).converting(toDepthDataType: kCVPixelFormatType_DisparityFloat16) else { return nil }
-                var kind: NSString?
-                guard let extra = made.dictionaryRepresentation(forAuxiliaryDataType: &kind), let kind else { return nil }
-                CGImageDestinationAddAuxiliaryDataInfo(target, kind, extra as CFDictionary)
+            guard CGImageDestinationFinalize(target) else { return nil }
+            return depth ? deepen(image, turn) : out as Data
+        }
+        // 가운데만 가까운 깊이를 사진에 함께 담는다
+        func deepen(_ image: CGImage, _ turn: Int) -> Data? {
+            let dw = 400, dh = 300
+            var near = [Float](repeating: 0.2, count: dw * dh)
+            for y in 75..<225 { for x in 100..<300 { near[y * dw + x] = 2 } }
+            let bytes = near.withUnsafeBytes { Data($0) }
+            let depth = CIImage(bitmapData: bytes, bytesPerRow: dw * 4, size: CGSize(width: dw, height: dh), format: .Lf, colorSpace: nil)
+            let picture = CIImage(cgImage: image).settingProperties([kCGImagePropertyOrientation as String: turn])
+            let made = CIContext().jpegRepresentation(of: picture, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [.disparityImage: depth])
+            if turn == 1 {
+                let source = made.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+                let extra = source.flatMap { CGImageSourceCopyAuxiliaryDataInfoAtIndex($0, 0, kCGImageAuxiliaryDataTypeDisparity) as? [CFString: Any] }
+                print("CHECK 깊이 사진", made?.count ?? 0, extra?[kCGImageAuxiliaryDataInfoDataDescription] ?? "깊이 없음")
             }
-            return CGImageDestinationFinalize(target) ? out as Data : nil
+            return made
         }
         /// 보이는 방향으로 세운 그림의 화소. 자리는 0~1
         func look(_ data: Data) -> (size: CGSize, red: (Double, Double) -> Bool, rough: (Double, Double) -> Double)? {

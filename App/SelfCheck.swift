@@ -12,7 +12,11 @@ enum SelfCheck {
         fflush(stdout)
     }
 
+    private static var started = false
+
     static func run(on screen: CameraController) {
+        guard !started else { return }
+        started = true
         log(screen.view.window != nil, "카메라 화면이 뜸 \(screen.view.bounds.size)")
         sizes(screen.view, "카메라")
         brain()

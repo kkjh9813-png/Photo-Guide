@@ -1,5 +1,5 @@
 // 한 장면을 읽어 안내를 만든다: 인식 결과 → 흔들림 줄이기 → guide 폴더의 판단
-import { S, onReset } from '../state.js';
+import { S, onReset, withPeople } from '../state.js';
 import * as personGuide from '../guide/person.js';
 import * as snapGuide from '../guide/snap.js';
 import { MORE } from '../guide/coach.js';
@@ -8,6 +8,8 @@ import * as landGuide from '../guide/landscape.js';
 import * as cityGuide from '../guide/building.js';
 import * as roomGuide from '../guide/room.js';
 import * as freeGuide from '../guide/free.js';
+import * as stories from '../guide/stories.js';
+import { track, starBox } from './star.js';
 import { nextAuto } from '../guide/auto.js';
 import { ask } from '../guide/common.js';
 import { mark, follow } from './lines.js';
@@ -37,6 +39,7 @@ function lines(f) {
   }
   for (const p of S.taps) S.marks.push(Object.assign(mark(f, p.x, p.y), { w: f.w }));
   S.taps = [];
+  track(f);
   return f;
 }
 const ease = (o, n, ks) => {
@@ -48,6 +51,13 @@ function person(l, now) {
   if (!m) {
     if (++lost < 4 && S.last && S.view === 'live') return null;
     smooth = null;
+    S.body = null;
+    const tap = S.scene === 'person' ? null : S.marks[0];
+    if (tap) { // 너무 작아 못 찾은 사람은 누른 곳으로 안내한다
+      const use = S.mode === 'auto' ? S.hold || Object.keys(stories.STORIES[S.scene])[0] : S.mode,
+        M = stories.STORIES[S.scene][use];
+      return { ...stories.story({}, { ...M, to: [M.x ?? 'third', M.y] }, tap, S.st, known()), use };
+    }
     S.st = {};
     return {
       raw: true,
@@ -56,7 +66,7 @@ function person(l, now) {
       pairs: [],
       lines: [],
       text: '사람이 화면에 들어오게 해주세요',
-      tip: '',
+      tip: S.scene === 'person' ? '' : '멀리 있어 못 찾으면 사람을 톡 눌러주세요',
       zoom: null,
     };
   }
@@ -64,7 +74,7 @@ function person(l, now) {
   smooth = m = ease(smooth, m, ['top', 'bottom', 'h', 'left', 'right', 'cx', 'eyeY', 'turn', 'head']);
   let use = S.mode;
   if (S.mode === 'auto') {
-    const p = nextAuto(personGuide.autoList(m));
+    const p = nextAuto(S.scene === 'person' ? personGuide.autoList(m) : Object.keys(stories.STORIES[S.scene]));
     if (!S.autoMode || S.view === 'still') {
       S.autoMode = p;
     } else if (p === S.autoMode) autoSince = now;
@@ -77,12 +87,14 @@ function person(l, now) {
   }
   S.body = m;
   const zoom = S.view === 'live' ? S.zoom : 1;
+  const own = stories.STORIES[S.scene]?.[use];
+  if (own) return { ...snapGuide.advise(m, own, zoom, S.st, S, own.tips[0]), use };
   if (snapGuide.SNAP[use]) return { ...snapGuide.advise(m, use, zoom, S.st, S, MORE['person-' + use][0]), use };
   const a = personGuide.advise(m, use, zoom, S.st);
   return { ...a, use, boxes: [m], pairs: [{ a: a.anchor, t: a.target }], lines: [] };
 }
 // 줌과 폰 각도. 이미 찍은 사진에서는 모른다
-const known = () => (S.view === 'live' ? { zoom: S.zoom, low: S.low, down: S.down } : null);
+const known = () => (S.view === 'live' ? { zoom: S.zoom, low: S.low, down: S.down, roll: S.roll } : null);
 // 자동에서 다른 구도를 권하는 중이면 그 구도를 쓴다
 function pickAuto(list) {
   if (S.mode !== 'auto') return S.mode;
@@ -161,21 +173,34 @@ function outdoors(f) {
       held.lean = f.lean;
     } else held.roll = held.lean = null;
   }
-  const guide = { free: freeGuide, city: cityGuide, land: landGuide, room: roomGuide }[S.scene],
-    mode = pickAuto(guide.autoList()),
-    a = guide.advise(f, mode, S.marks[0], S.st, known());
+  const guide = { free: freeGuide, city: cityGuide, land: landGuide, room: roomGuide, view: stories.view, mix: stories.mix }[S.scene],
+    list = guide.autoList(),
+    picked = pickAuto(list),
+    mode = picked === 'auto' && !guide.advise ? list[0] : picked,
+    own = stories.STORIES[S.scene]?.[mode],
+    // 누른 곳이 없으면 스스로 찾은 주제를 쓴다. 자동에서는 다른 단서(솟은 것, 방 전체)가 없을 때만
+    star = !S.marks.length && S.star && (!own || stories.fits(own, S.star)) && !(mode === 'auto' && (f.top || S.scene === 'room')) ? S.star : null,
+    tap = S.marks[0] || star,
+    a = own ? stories.story(f, own, tap, S.st, known()) : guide.advise(f, mode, tap, S.st, known());
+  if (star) {
+    a.boxes = [starBox(star)];
+    a.star = true;
+  }
   // 확대 구도 다음에 넓은 구도를 권할 때는 줌부터 되돌린다
-  if (S.hold && ['sky', 'ground', 'corner', 'window', 'door'].includes(mode) && S.zoom > 1.5) ask(Object.assign(a, { raw: false, ok: false }), '1배로 되돌려 넓게 담아보세요', 1);
+  if (S.hold && S.zoom > 1.5 && !own?.tele && !own?.wide && !['auto', 'tele', 'detail', 'close', 'wide'].includes(mode)) ask(Object.assign(a, { raw: false, ok: false }), '1배로 되돌려 넓게 담아보세요', 1);
   return mode === S.mode ? a : { ...a, use: mode };
 }
 // got: { body, things, city, land } 가운데 이번에 살펴본 것
 export function look(got, now) {
-  if (S.scene === 'person') return person(got.body, now);
+  if (withPeople(S.scene)) {
+    if (got.land && S.scene !== 'person') lines(got.land); // 작은 사람을 누른 곳 따라가기
+    return person(got.body, now);
+  }
   if (S.scene === 'cafe') {
     if (got.land) lines(got.land);
     return cafe(got.things || []);
   }
-  const f = S.scene === 'city' || S.scene === 'room' ? got.city : got.land;
+  const f = ['city', 'room', 'view'].includes(S.scene) ? got.city : got.land;
   return f ? outdoors(lines(f)) : null;
 }
 onReset(forgetMotion);

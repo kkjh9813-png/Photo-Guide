@@ -1,5 +1,7 @@
 // 지금 안내하는 구도에 맞는 예시 그림. 그림은 App/Assets.xcassets/Examples 안에 같은 이름으로 있다
+import { pack } from './stories.js';
 export const EXAMPLES = {
+  ...pack((m) => [m.name, m.text]),
   'person-thirds': ['인물 삼분할', '눈을 위쪽 선에, 몸은 한쪽 선에'],
   'person-center': ['인물 중앙', '좌우가 대칭인 배경 가운데에'],
   'person-full': ['전신', '발끝을 화면 아래쪽에 맞추고 낮은 높이에서'],

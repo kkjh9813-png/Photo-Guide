@@ -17,6 +17,7 @@ export const S = {
   W: 300, // 화면 크기
   H: 400,
   marks: [],
+  star: null, // 스스로 찾은 주제 (detect/star.js)
   taps: [], // 화면을 눌러 표시한 곳
   items: [], // 카페에서 찾은 물건
   st: {},
@@ -27,6 +28,7 @@ export const S = {
   shade: null, // 인물과 배경의 밝기
   body: null, // 찾은 사람의 크기와 위치
 };
+export const withPeople = (scene) => ['person', 'wild', 'urban'].includes(scene); // 사람을 찾아 안내하는 장면
 const cleaners = [];
 export const onReset = (f) => cleaners.push(f);
 export function resetGuide(marksToo) {
@@ -38,6 +40,7 @@ export function resetGuide(marksToo) {
   S.shade = S.body = null;
   if (marksToo) {
     S.marks = [];
+    S.star = null;
     S.taps = [];
   }
   cleaners.forEach((f) => f(marksToo));

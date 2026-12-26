@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { decide } from '../brain/detect/decide.js';
+import { MORE } from '../brain/guide/coach.js';
+import { EXAMPLES } from '../brain/guide/examples.js';
+import { STORIES } from '../brain/guide/stories.js';
 import { readPlace } from '../brain/detect/place.js';
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 (0, eval)(read('App/Resources/brain.js'));
@@ -24,7 +27,7 @@ const sea = (w, h, at, deg = 0) => {
 const flat = (w, h) => new Uint8Array(w * h * 4).fill(120);
 // 무늬가 있는 그림. 누른 곳을 따라가려면 무늬가 필요하다
 const rough = (w, h) => new Uint8Array(w * h * 4).map((_, i) => ((Math.floor((i >> 2) / w / 7) * 37 + Math.floor(((i >> 2) % w) / 7) * 53) % 97) + 60);
-function run({ pose = null, things = [], city = flat(180, 240), land = flat(120, 160), scene = '', view = 'live', n = 25, before, down, roll, mode, faces, zoom = 1, low = 0.5, start = 1000, keep, place }) {
+function run({ pose = null, things = [], city = flat(180, 240), land = flat(120, 160), scene = '', view = 'live', n = 25, before, down, roll, mode, faces, zoom = 1, low = 0.5, start = 1000, keep, place, subject }) {
   if (!keep) B.begin(view, scene);
   before?.();
   let out;
@@ -32,7 +35,7 @@ function run({ pose = null, things = [], city = flat(180, 240), land = flat(120,
     if (mode && i === n - 15) B.mode(mode);
     const p = JSON.parse(B.plan());
     const q = { now: start + i * 100, ar: 0.75, W: 402, H: 536, zoom, low, zooming: false, guide: true, poseDone: p.pose, down, roll, faces: p.face || (p.pose && !pose) ? faces : undefined,
-      pose: p.pose ? pose : undefined, things: p.things ? things : undefined, city: [180, 240], land: [120, 160], place: p.place ? place : undefined };
+      pose: p.pose ? pose : undefined, things: p.things ? things : undefined, city: [180, 240], land: [120, 160], place: p.place ? place : undefined, subject: p.subject ? subject : undefined };
     out = JSON.parse(B.step(JSON.stringify(q), p.city ? city : null, p.land ? land : null));
   }
   return out;
@@ -108,8 +111,8 @@ test('눈 감음은 두 방법이 같을 때만 말한다', () => {
 test('찍기 전에도 어두우면 알려 준다', () => assert.match(run({ land: draw(120, 160, () => 20) }).light, /어두워요/));
 test('밝으면 빛 안내가 없다', () => assert.equal(run({}).light, ''));
 test('예시 그림이 모두 있다', () => {
-  const keys = [...read('brain/guide/examples.js').matchAll(/^  '([a-z]+-[a-z]+)':/gm)].map((m) => m[1]);
-  assert.equal(keys.length, 44);
+  const keys = Object.keys(EXAMPLES);
+  assert.equal(keys.length, 90);
   for (const k of keys) assert.ok(fs.existsSync(new URL(`../App/Assets.xcassets/Examples/${k}.imageset/${k}.png`, import.meta.url)), k);
   assert.equal(run({ things: [cup(0.3, 0.05, 0.4, 0.4)] }).example.key, 'cafe-center');
   assert.equal(run({ pose: joints(0.3, 0.1, 0.8) }).example.key, 'person-full');
@@ -144,7 +147,7 @@ test('조언의 첫 줄이 기본 도움말과 같다', () => {
   const snaps = ['gaze', 'frame', 'line', 'low', 'flow', 'sil', 'dutch', 'close', 'high', 'back']; // 스냅 구도는 첫 줄을 그대로 가져다 쓴다
   const body = read('brain/guide/coach.js').split('export const MORE')[1];
   const first = [...body.matchAll(/^  '([a-z-]+)': \[\n    '([^']+)'/gm)];
-  assert.equal(first.length, 44);
+  assert.equal(first.length, 44); // stories.js의 46가지는 한 목록을 같이 써서 어긋나지 않는다
   for (const [, k, t] of first) if (!(k.startsWith('person-') && snaps.includes(k.split('-')[1]))) assert.ok(guides.includes(`'${t}'`), k + ': ' + t);
 });
 
@@ -214,11 +217,11 @@ const pick = (scene, mode, more) => {
   return o;
 };
 test('메뉴의 모든 구도에 예시 그림과 조언이 있다', () => {
-  const menu = JSON.parse(B.menu()), coach = read('brain/guide/coach.js'), ex = read('brain/guide/examples.js');
-  assert.deepEqual(menu.map((s) => s.name), ['인물', '실내', '풍경', '도시·건물', '카페', '일반']);
+  const menu = JSON.parse(B.menu());
+  assert.deepEqual(menu.map((s) => s.name), ['인물', '자연+인물', '도시+인물', '실내', '자연·풍경', '도시풍경', '도시+자연', '도시·건물', '카페', '일반']);
   for (const s of menu)
     for (const m of s.modes)
-      if (m.key !== 'auto') for (const f of [coach, ex]) assert.ok(f.includes(`'${s.key}-${m.key}': [`), s.key + '-' + m.key);
+      if (m.key !== 'auto') for (const f of [MORE, EXAMPLES]) assert.ok(f[`${s.key}-${m.key}`]?.length > 1, s.key + '-' + m.key);
 });
 test('메뉴에서 고른 장면은 다른 것이 보여도 유지된다', () => {
   const o = pick('land', 'sky', { pose: joints(0.5, 0.1, 0.8), land: sea(120, 160, 0.4) });
@@ -365,4 +368,89 @@ test('실내도 찍을 때마다 다른 구도를 권한다', () => {
     run({ ...wall(), place: HOME, zoom: 2, low: 1, keep: true, start: 1e5 * (i + 1) + 9e3 });
   }
   assert.ok(new Set(seen).size >= 5, seen.join());
+});
+
+// 흔하지 않은 구도 (stories.js)
+const pickRun = (scene, mode, o) => run({ ...o, before: () => { B.pick(scene, mode); o.before?.(); } });
+const third = (v) => (v === 'third' ? 1 / 3 : v === 'edge' ? 0.14 : v);
+const within = ([a, b]) => (a + b) / 2;
+test('새 구도는 모두 시키는 대로 하면 초록이 되고, 조언은 한 번에 읽힌다', () => {
+  for (const [scene, list] of Object.entries(STORIES))
+    for (const [key, m] of Object.entries(list)) {
+      const name = scene + '-' + key;
+      assert.ok(m.tips.length >= 3 && m.tips.every((t) => t.length <= 45), name);
+      const o = { zoom: m.tele || (m.wide ? 0.5 : 1), down: m.down ? within(m.down) : 0, roll: m.tilt ? within(m.tilt) : 0, land: rough(120, 160), city: rough(180, 240) };
+      if (m.size) {
+        const h = within(m.size) / 0.95, at = { eye: 0.055, mid: 0.5, feet: 0.95 }[m.at];
+        o.pose = joints(third(m.x ?? 'third'), m.y - h * at, h);
+        if (h > 0.85) o.pose = o.pose.map((p) => (p[1] > 1 ? [0, 1, 0] : p));
+      } else if (m.hy) o.land = sea(120, 160, m.hy);
+      else if (m.to) o.before = () => B.tap(third(m.to[0]), m.to[1] ?? 0.4);
+      if (m.level && !m.to) o.city = flat(180, 240);
+      const r = pickRun(scene, key, o);
+      assert.equal(r.ok, true, `${name}: ${r.text}`);
+      assert.equal(r.example.key, name);
+    }
+  B.pick('', 'auto');
+});
+test('확대, 폰 각도, 가장자리 자리를 차례로 알려 준다', () => {
+  let r = pickRun('view', 'stack', { zoom: 1 });
+  assert.match(r.text, /3배로/);
+  assert.equal(r.zoom, 3);
+  assert.match(pickRun('land', 'look', { down: 0 }).text, /하늘로 들어/);
+  assert.match(pickRun('view', 'spiral', { down: 10 }).text, /숙이세요/);
+  assert.match(pickRun('land', 'front', { zoom: 1 }).text, /0.5배/);
+  assert.match(pickRun('city', 'slash', { roll: 0 }).text, /돌리세요/);
+  assert.match(pickRun('wild', 'tiny', { pose: joints(0.33, 0.1, 0.7) }).text, /뒤로/);
+  B.pick('', 'auto');
+});
+test('사람이 너무 작아 못 찾으면 누른 곳으로 안내한다', () => {
+  assert.match(pickRun('wild', 'tiny', { land: rough(120, 160) }).tip, /톡 눌러/);
+  const r = pickRun('wild', 'tiny', { land: rough(120, 160), before: () => B.tap(0.7, 0.3) });
+  assert.equal(r.marked, true);
+  assert.match(r.text, /폰을/);
+  B.pick('', 'auto');
+});
+const thing = (tags, box = [0.55, 0.3, 0.2, 0.3, 0.8]) => ({ boxes: [box], tags });
+test('눈에 띄는 것을 스스로 찾아 주제로 삼고, 누르면 바뀐다', () => {
+  let r = run({ land: rough(120, 160), scene: '', subject: thing({ lighthouse: 0.9, building: 0.9 }) });
+  assert.ok(texts(r).some((t) => t.includes('주제 · 등대')), texts(r).join());
+  assert.match(r.tip, /눈에 띄는 등대/);
+  assert.equal(r.marked, false);
+  r = run({ keep: true, start: 9000, land: rough(120, 160), before: () => B.tap(0.2, 0.6), subject: thing({ lighthouse: 0.9 }) });
+  assert.ok(!texts(r).some((t) => t.includes('주제')));
+  // 너무 크거나 확신이 낮은 것은 주제로 보지 않는다
+  for (const box of [[0, 0, 1, 0.9, 0.9], [0.5, 0.5, 0.2, 0.2, 0.2]]) assert.ok(!texts(run({ land: rough(120, 160), subject: thing({}, box) })).some((t) => t.includes('주제')));
+});
+test('구도에 맞는 것만 주제로 쓴다', () => {
+  const o = { zoom: 5, land: rough(120, 160) };
+  assert.match(pickRun('mix', 'moon', { ...o, subject: thing({ building: 0.9 }) }).text, /달이나 해를 톡/);
+  assert.match(pickRun('mix', 'moon', { ...o, subject: thing({ moon: 0.9 }) }).text, /폰을|좋아요|유지/);
+  B.pick('', 'auto');
+});
+test('자연과 도시, 사람이 함께 있는 장면을 알아본다', () => {
+  const at = (p) => ({ outdoor: 0.9, ...p });
+  assert.equal(run({ place: at({ grass: 0.8, tree: 0.7 }), pose: joints(0.4, 0.3, 0.5), n: 60 }).scene, 'wild');
+  assert.equal(run({ place: at({ street: 0.9 }), pose: joints(0.4, 0.3, 0.5), n: 60 }).scene, 'urban');
+  assert.equal(run({ place: { interior_room: 0.8 }, pose: joints(0.4, 0.3, 0.5), n: 60 }).scene, 'person');
+  assert.equal(run({ place: at({ cityscape: 0.9 }), n: 60 }).scene, 'view');
+  assert.equal(run({ place: at({ building: 0.6, tree: 0.6 }), n: 60 }).scene, 'mix');
+  assert.equal(run({ place: at({ mountain: 0.8 }), n: 60 }).scene, 'land');
+  // 실제 사진에서 잰 값: 도시 거리와 전망은 도시풍경, 산은 자연
+  const real = Object.fromEntries(JSON.parse(read('tests/places.json')).map((p) => [p.name, decide({ ...p.lines, ...readPlace(p.place) }, '')]));
+  for (const [k, want] of Object.entries({ v1_13: 'view', v2_01: 'view', m_03_Traffic: 'view', m_05_Mountain: 'land', v2_09: 'land' }))
+    for (const [n, got] of Object.entries(real)) if (n.startsWith(k)) assert.equal(got, want, n);
+});
+test('새 장면도 찍을 때마다 다른 구도를 권한다', () => {
+  for (const scene of ['wild', 'view', 'mix']) {
+    const seen = new Set();
+    B.begin('live', '');
+    B.pick(scene, 'auto');
+    for (let i = 0; i < 8; i++) {
+      seen.add(run({ keep: true, start: 1000 + i * 20000, n: 40, zoom: 3, land: rough(120, 160), pose: scene === 'wild' ? joints(0.4, 0.3, 0.4) : null }).example.key);
+      B.shot();
+    }
+    assert.ok(seen.size >= 6, scene + ' ' + [...seen]);
+    B.pick('', 'auto');
+  }
 });

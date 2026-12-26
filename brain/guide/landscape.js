@@ -1,5 +1,6 @@
 // 풍경: 수평 → 수평선 높이 → 주인공 좌우
 import { near, side, turn, move, done, ask, needTele, needWide } from './common.js';
+import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
   sky: { name: '하늘 넓게' },
@@ -8,8 +9,9 @@ export const modes = {
   tele: { name: '당겨 찍기' },
   wide: { name: '넓게' },
   road: { name: '길 따라' },
+  ...names('land'),
 };
-export const autoList = () => ['auto', 'tele', 'sky', 'wide', 'ground'];
+export const autoList = () => ['auto', 'tele', 'sky', 'alone', 'front', 'look', 'spark', 'curve', 'wide', 'pattern', 'cave', 'ground', 'float'];
 const TIP = {
   tele: '멀리 있는 산이나 해를 확대하면 크고 가깝게 보여요',
   wide: '넓게 담을 땐 앞쪽에 꽃이나 돌을 하나 두세요',

@@ -28,7 +28,7 @@
 | --- | --- |
 | 화면과 카메라 | Swift 5 모드, UIKit(시작점만 SwiftUI), AVFoundation, AVKit. 최소 iOS 18.0, iPhone 전용 |
 | 구도 판단 | 자바스크립트(`brain/`). esbuild 0.25.0으로 `App/Resources/brain.js` 하나로 묶어 JavaScriptCore로 실행 |
-| 인식 | Vision(사람 관절, 얼굴, 실내·바깥 분류), CoreImage(눈 감음), Core ML(물건 36종, EfficientDet-Lite0), CoreMotion(폰 기울기) |
+| 인식 | Vision(사람 관절, 얼굴, 장소 분류, 눈에 띄는 것), CoreImage(눈 감음), Core ML(물건 36종, EfficientDet-Lite0), CoreMotion(폰 기울기) |
 | 프로젝트 파일 | XcodeGen(`project.yml`). `.xcodeproj`와 `Info.plist`는 저장소에 없고 빌드 때 만든다 |
 | 빌드 | GitHub Actions `macos-26`. 서명 없는 IPA를 만들고, 서명과 설치는 사용자의 PC에서 Sideloadly가 한다 |
 | 외부 라이브러리 | 앱 안에는 없다. 빌드와 검사에만 Node.js, esbuild, XcodeGen을 쓴다 |
@@ -53,9 +53,9 @@ App/                 아이폰 앱 (Swift)
 brain/               구도 판단 (자바스크립트)
   main.js              앱과 만나는 곳 (begin, plan, step, check, tap, mode …)
   draw.js              화살표, 구도선, 테두리 그리기 목록
-  guide/               person · room · cafe · landscape · building · free(장면별 안내), snap(스냅 구도), coach(사진가 조언), light(빛·흔들림·눈), auto(자동에서 구도 돌려 가며 권하기), examples(예시 그림 제목)
-  detect/              scene · decide(장면 인식), place(실내·바깥 단서), lines(수평선·윤곽), body(관절), things(물건), look(흐름)
-tests/               brain.test.mjs(48개), places.json(실제 사진 20장에서 잰 실내·바깥 값), mac/(맥 인식 확인), photos/(점검용 사진)
+  guide/               person · room · cafe · landscape · building · free(장면별 안내), snap(스냅 구도), stories(흔하지 않은 구도 46가지), coach(사진가 조언), light(빛·흔들림·눈), auto(자동에서 구도 돌려 가며 권하기), examples(예시 그림 제목)
+  detect/              scene · decide(장면 인식), place(실내·자연·도시 단서), star(주제 스스로 찾기), lines(수평선·윤곽), body(관절), things(물건), look(흐름)
+tests/               brain.test.mjs(55개), places.json(실제 사진 20장에서 잰 실내·바깥 값), mac/(맥 인식 확인), photos/(점검용 사진)
 docs/advice-sources.md   조언의 출처와 기준
 tools/               모델 변환, 예시 그림, 아이콘을 다시 만드는 도구
 web/                 이전 웹 앱. 앱 빌드에는 들어가지 않는다
@@ -65,16 +65,18 @@ web/                 이전 웹 앱. 앱 빌드에는 들어가지 않는다
 
 ## 구현된 기능
 
-- 위쪽 가운데 메뉴에서 장면(인물, 실내, 풍경, 도시·건물, 카페, 일반)과 구도 44가지 고르기. 기본은 장면 자동
+- 위쪽 가운데 메뉴에서 장면(인물, 자연+인물, 도시+인물, 실내, 자연·풍경, 도시풍경, 도시+자연, 도시·건물, 카페, 일반)과 구도 90가지 고르기. 기본은 장면 자동
 - 실내 구도 7가지: 정면, 삼분할, 모서리, 넓게(0.5배), 창가, 문틀 액자, 소품 확대
+- 흔하지 않은 구도 46가지(`stories.js`): 작은 사람, 물에 비친 사람, 빛 한 조각, 건물 틈의 하늘, 건물 끝에 걸린 달 등. 확대 배율, 폰 각도, 주제 자리를 차례로 안내한다
+- 주제 스스로 찾기: 사람이 없는 장면(카페 제외)에서 눈에 띄는 것에 "주제 · 등대"처럼 표시한다. 누르면 바뀐다. 달이나 나무처럼 정해진 주제가 필요한 구도에는 맞는 것만 쓴다
 - 자동일 때 한 장 찍을 때마다 다른 구도를 권한다
 - 확대·각도 구도: 클로즈업, 하이앵글, 뒷모습, 확대, 바로 위에서, 옆에서, 당겨 찍기, 넓게(0.5배), 길 따라, 부분 확대, 올려다보기
-- 장면 자동 인식(인물, 실내, 카페, 풍경, 건물, 일반), 구도 고르기, 톡 눌러 주인공이나 물건 표시하기
+- 장면 자동 인식(위의 10가지), 구도 고르기, 톡 눌러 주인공이나 물건 표시하기
 - 방향 화살표와 이동 거리(%), 기울기(°), 앞뒤 거리, 추천 줌, 물건 옮길 자리
 - 스냅 구도 7가지: 시선 여백, 액자, 길 따라, 로우앵글, 소품과 함께, 실루엣, 기울이기
 - 찍기 전과 찍은 뒤의 빛 확인, 찍은 사진의 흔들림과 눈 감음 확인
-- 사진가 조언: 폰이 재는 것(음식별 각도, 얼굴 거리, 관절 잘림, 폰 높이, 건물 기울기)과 7초마다 바뀌는 186개
-- 예시 그림 44장(왼쪽 위, 누르면 커짐)
+- 사진가 조언: 폰이 재는 것(음식별 각도, 얼굴 거리, 관절 잘림, 폰 높이, 건물 기울기)과 7초마다 바뀌는 370개
+- 예시 그림 90장(왼쪽 위, 누르면 커짐)
 - 0.5~10배 줌(손가락, 버튼, 줄 밀기), 터치 초점, 꾹 눌러 초점·밝기 고정, 위아래로 밀어 밝기 조절
 - 카메라 컨트롤 버튼과 음량 버튼 촬영, 앞뒤 전환, 가로 화면
 - 찍은 사진을 사진 앱에 자동 저장. 앱 안에도 그대로 보관한다
@@ -137,7 +139,7 @@ gh run watch                # 올린 뒤 클라우드 빌드 결과 기다리기
 - 윈도우에서는 Swift를 컴파일할 수 없다. Swift를 고치면 **브랜치에 올려 클라우드 빌드로 확인**하고, 성공한 뒤 `main`에 합친다.
 - 올릴 때마다 클라우드 맥을 약 2~3분 쓴다. 무료 한도는 한 달 약 190분으로 계산했다. 문서만 고쳤으면 커밋 메시지에 `[skip ci]`를 넣는다.
 - 판단 규칙을 고치면 검사도 함께 더한다. 새 화면 부품은 `SelfCheck.swift`에서 배치를 확인하게 한다.
-- **함께 고쳐야 하는 곳**: 물건 이름 순서는 `things.js`와 모델, 관절 순서는 `Eyes.swift`와 `body.js`, 주고받는 값은 `Brain.swift`와 `main.js`, 새 구도는 `examples.js`·`coach.js`의 `MORE`·예시 그림.
+- **함께 고쳐야 하는 곳**: 물건 이름 순서는 `things.js`와 모델, 관절 순서는 `Eyes.swift`와 `body.js`, 주고받는 값은 `Brain.swift`와 `main.js`, 새 구도는 `examples.js`·`coach.js`의 `MORE`·예시 그림. `stories.js`에 더하면 `tools/art/stories.py`의 그림만 함께 그린다. 새 장면은 `index.js`, `scene.js`, `decide.js`, `SceneMenu`의 아이콘, `AlbumController`의 이름, `SelfCheck`의 메뉴 목록.
 - 구도 판단은 `Guide.queue` 한 곳에서만 돈다. JavaScriptCore를 다른 스레드에서 부르지 않는다.
 - 인식 기준값(`light.js`의 `LIMIT`, `coach.js`의 `RULE`, `snap.js`의 `SNAP`)은 대부분 어림값이다. 실제 사진으로 확인하며 조정한다.
 - 주석과 커밋 메시지는 한국어로 쓴다. 비개발자가 어느 파일을 고칠지 알 수 있게 README의 표를 최신으로 유지한다.

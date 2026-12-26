@@ -5,7 +5,7 @@ import JavaScriptCore
 /// 한 스레드에서만 쓴다 (Guide가 지킨다)
 final class Brain {
     struct Plan: Decodable {
-        let pose: Bool, things: Bool, city: Bool, land: Bool, light: Bool, face: Bool, place: Bool
+        let pose: Bool, things: Bool, city: Bool, land: Bool, light: Bool, face: Bool, place: Bool, subject: Bool
     }
     struct Shape: Decodable { // brain/draw.js 맨 위에 설명이 있다
         let d: [Double]?, w: Double?, a: Double?, f: String?, dash: [Double]?
@@ -34,6 +34,9 @@ final class Brain {
         let modes: [Mode]
         let example: Example
     }
+    struct Subject: Encodable { // [x, y, 너비, 높이, 확신] 상자들과 가장 확실한 상자의 이름표
+        let boxes: [[Double]], tags: [String: Double]
+    }
     struct Look: Encodable {
         var now = 0.0, ar = 0.75, W = 300.0, H = 400.0, zoom = 1.0
         var low = 1.0 // 가장 넓게 볼 수 있는 배율
@@ -44,6 +47,7 @@ final class Brain {
         var land: [Int]?
         var faces: [[Double]]?
         var place: [String: Double]? // 사진 분류가 본 것과 확신. brain/detect/place.js가 읽는다
+        var subject: Subject? // 눈에 띄는 것
         var iso = 0.0, shutter = 0.0
         var down: Double? // 폰이 아래를 보는 각도 (0 정면, 90 바로 아래)
         var roll: Double? // 폰이 시계 방향으로 기운 각도

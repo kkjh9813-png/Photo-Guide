@@ -1,5 +1,5 @@
 // 자동일 때 같은 구도만 나오지 않게, 한 장 찍을 때마다 아직 권하지 않은 구도로 넘어간다
-import { S } from '../state.js';
+import { S, withPeople } from '../state.js';
 const TELL_MS = 6000; // 새 구도 이름을 보여 주는 시간
 let toldAt = 0;
 export function forgetAuto() {
@@ -25,7 +25,7 @@ export function nextAuto(list, strict) {
 // 한 장 찍었을 때
 export function shot() {
   if (!S.guide || S.view !== 'live' || S.mode !== 'auto' || !S.settled || !S.last) return false;
-  if (S.last.raw && ['person', 'cafe'].includes(S.scene)) return false; // 아직 주인공을 못 찾았다
+  if (S.last.raw && (withPeople(S.scene) || S.scene === 'cafe')) return false; // 아직 주인공을 못 찾았다
   S.used.push(S.last.use || S.hold || S.last.kind || 'auto');
   S.hold = S.autoMode = null;
   S.st = {};

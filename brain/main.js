@@ -1,11 +1,12 @@
 // 앱(Swift)과 이야기하는 곳. 주고받는 값은 모두 JSON 글자이고 화소만 따로 받는다
-import { S, resetGuide, onReset } from './state.js';
+import { S, resetGuide, onReset, withPeople } from './state.js';
 import { TEXT_HOLD_MS } from './config.js';
 import { SCENES, TITLES } from './guide/index.js';
 import { read } from './detect/lines.js';
 import { readThings } from './detect/things.js';
 import { toLandmarks, fromFace } from './detect/body.js';
 import { note, forget, nextProbe, choose, guess } from './detect/scene.js';
+import { offer, tell } from './detect/star.js';
 import { look, forgetMotion } from './detect/look.js';
 import { overlay, arrow } from './draw.js';
 import { measureLight, sharpness, liveNote, photoNotes } from './guide/light.js';
@@ -161,19 +162,20 @@ globalThis.brain = {
   // 이번에 무엇을 살펴볼지
   plan() {
     if (S.view === 'still') {
-      asked = { pose: true, things: true, city: true, land: true, light: false, face: false, place: true };
+      asked = { pose: true, things: true, city: true, land: true, light: false, face: false, place: true, subject: true };
       return JSON.stringify(asked);
     }
     const bright = ++turn % 3 === 0; // 빛은 세 번에 한 번만 본다
     const more = nextProbe();
     asked = {
-      pose: S.scene === 'person' || more === 'pose',
+      pose: withPeople(S.scene) || more === 'pose',
       things: S.scene === 'cafe' || more === 'things' || (S.mode === 'flow' && bright),
-      city: S.scene === 'city' || S.scene === 'room' || more === 'out',
-      land: ['cafe', 'land', 'free'].includes(S.scene) || more === 'out',
+      city: ['city', 'room', 'view'].includes(S.scene) || more === 'out',
+      land: ['cafe', 'land', 'free', 'mix', 'wild', 'urban'].includes(S.scene) || more === 'out',
       light: bright,
-      face: bright && S.scene === 'person',
+      face: bright && withPeople(S.scene),
       place: more === 'out', // 실내인지 바깥인지
+      subject: turn % 6 === 1 && !S.marks.length && !withPeople(S.scene) && S.scene !== 'cafe', // 눈에 띄는 것
     };
     return JSON.stringify(asked);
   },
@@ -197,6 +199,7 @@ globalThis.brain = {
       watchLight(S.mode === 'sil' ? null : liveNote(measureLight(land, q.land[0], q.land[1], q.faces || []), q.iso || 0, q.shutter || 0));
     if (land && asked.land) got.land = read(land, q.land[0], q.land[1], false);
     if (q.place) note.place(q.place);
+    if (q.subject) offer(q.subject, now);
     if (got.city && got.land) note.out(got.city, got.land);
     if (S.view === 'still') {
       if (fresh) {
@@ -210,7 +213,7 @@ globalThis.brain = {
       S.shade = shade(land, q.land[0], q.land[1], S.body);
       a = look(got, now);
     }
-    if (a) a = announce(withCoach(a, got, q), SCENES[S.scene].modes[S.hold]?.name, now);
+    if (a) a = announce(tell(withCoach(a, got, q), now), SCENES[S.scene].modes[S.hold]?.name, now);
     if (S.view === 'live') {
       const before = S.scene;
       choose(now);
@@ -229,7 +232,7 @@ globalThis.brain = {
     );
   },
   tap(x, y) {
-    if (S.scene === 'person' || !S.guide) return;
+    if (!S.guide || S.scene === 'person' || (withPeople(S.scene) && S.body)) return;
     const i = S.marks.findIndex((k) => Math.hypot(k.x - x, k.y - y) < 0.07);
     const known = S.scene === 'cafe' && S.items.some((o) => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h);
     if (i < 0 && known) return; // 이미 찾은 물건이면 초점만 맞춘다
@@ -257,6 +260,7 @@ globalThis.brain = {
   },
   // 줌이 k배 바뀌었을 때 표시한 곳도 같이 옮긴다
   zoomed(k) {
+    if (S.star) Object.assign(S.star, { x: 0.5 + (S.star.x - 0.5) * k, y: 0.5 + (S.star.y - 0.5) * k, w: S.star.w * k, h: S.star.h * k, k: null });
     for (const m of [...S.marks, ...S.taps]) {
       m.x = 0.5 + (m.x - 0.5) * k;
       m.y = 0.5 + (m.y - 0.5) * k;

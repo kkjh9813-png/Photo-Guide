@@ -1,5 +1,6 @@
 // 건물: 세로선 기울기 → 꼭대기 여백 → 좌우 위치
 import { side, turn, move, phone, done, ask, needTele, needWide } from './common.js';
+import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
   center: { name: '건물 중앙' },
@@ -8,8 +9,9 @@ export const modes = {
   detail: { name: '부분 확대' },
   wide: { name: '넓게' },
   up: { name: '올려다보기' },
+  ...names('city'),
 };
-export const autoList = () => ['auto', 'detail', 'wide', 'up'];
+export const autoList = () => ['auto', 'shape', 'detail', 'prow', 'wide', 'rhythm', 'dark', 'up', 'mirror', 'slash'];
 const TIP = {
   detail: '창문이나 간판 하나만 크게 담으면 색다른 사진이 돼요',
   wide: '0.5배는 가까이 서도 건물과 거리가 함께 담겨요',

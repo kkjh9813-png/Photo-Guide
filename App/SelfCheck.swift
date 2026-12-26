@@ -70,12 +70,12 @@ enum SelfCheck {
     private static func menus(_ root: UIView) {
         guard let button = root.subviews.compactMap({ $0 as? SceneMenu }).first else { return log(false, "장면 메뉴") }
         let groups = button.menu?.children.compactMap { $0 as? UIMenu } ?? []
-        log(groups.map(\.title) == ["인물", "실내", "풍경", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
-        button.update(scene: "person", mode: "flow") // 가장 긴 이름
+        log(groups.map(\.title) == ["인물", "자연+인물", "도시+인물", "실내", "자연·풍경", "도시풍경", "도시+자연", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
+        button.update(scene: "wild", mode: "tiny") // 가장 긴 이름
         root.setNeedsLayout()
         root.layoutIfNeeded()
         let others = root.subviews.filter { $0 !== button && $0 is UIButton && !$0.isHidden }
-        log(button.configuration?.title == "인물 · 소품과 함께" && !others.contains { $0.frame.intersects(button.frame) }, "긴 메뉴 이름이 다른 버튼과 겹치지 않음: \(button.frame)")
+        log(button.configuration?.title == "자연+인물 · 작은 사람, 큰 자연" && !others.contains { $0.frame.intersects(button.frame) }, "긴 메뉴 이름이 다른 버튼과 겹치지 않음: \(button.frame)")
         button.update(scene: "", mode: "auto")
         guard let brain = Brain() else { return }
         for scene in brain.menu() {
@@ -172,6 +172,7 @@ enum SelfCheck {
             print("CHECK PHOTO", name, "물건", things.prefix(4).map { $0.map { String(format: "%.3f", $0) }.joined(separator: " ") })
             print("CHECK PHOTO", name, "관절", body?.map { String(format: "%.2f,%.2f,%.1f", $0[0], $0[1], $0[2]) }.joined(separator: " ") ?? "없음")
             print("CHECK PHOTO", name, "눈 윤곽", eyes.eyePoints(buffer))
+            print("CHECK PHOTO", name, "눈에 띄는 것", eyes.subject(buffer)?.boxes.map { $0.map { String(format: "%.2f", $0) }.joined(separator: " ") } ?? ["없음"])
             print("CHECK PHOTO", name, "분류", eyes.place(buffer)?.sorted { $0.value > $1.value }.prefix(6).map { "\($0.key) \(String(format: "%.2f", $0.value))" } ?? ["못 씀"])
             print("CHECK PHOTO", name, "얼굴", faces.map { $0.map { String(format: "%.2f", $0) }.joined(separator: " ") })
             guard let small = Pixels.small(buffer, area: Config.landPixels), let sharp = Pixels.small(buffer, area: Config.checkPixels) else { continue }

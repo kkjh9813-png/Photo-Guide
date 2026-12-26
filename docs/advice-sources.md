@@ -47,3 +47,23 @@
 권하는 배율과 각도(2배, 80° 등)는 앱에 맞게 정한 어림값이고 `common.js`, `snap.js`, `cafe.js`, `building.js`에서 바꾼다.
 
 실내 구도 7가지도 같은 방식으로 널리 알려진 촬영 상식(세로선 세우기, 벽 정면이나 모서리에서 찍기, 창문 빛, 문틀 액자)을 새로 썼다. 폰을 세우는 기준 10°는 어림값이고 `room.js`에서 바꾼다.
+
+## 흔하지 않은 구도 46가지 (`brain/guide/stories.js`)
+
+사진가와 수상작을 다룬 글에서 **구도의 원리만** 참고해 새로 썼다. 사진은 가져오지 않았고 예시 그림은 모두 새로 그렸다.
+이 작업 환경에서는 아래 글의 원문 페이지가 열리지 않아 **검색 결과에 나온 요약만** 확인했다(2026-12-26). 표에 없는 구도는 널리 알려진 촬영 상식을 바탕으로 썼다. 크기, 각도, 배율은 앱에 맞게 정한 어림값이다.
+
+| 앱의 구도 | 참고한 원리 | 출처 |
+| --- | --- | --- |
+| 빛 한 조각, 빛 반 그림자 반, 큰 벽 작은 사람 | 판호(Fan Ho): 건물 사이로 드는 빛과 대각선 그림자, 기하학적인 배경 속 작은 사람, 기다림 | [How They Saw It](https://bygo.app/fan-ho-light-photography/), [about photography](https://aboutphotography.blog/blog/2020/2/14/fan-ho-the-great-master-of-lights-and-shadows) |
+| 유리 너머, 유리벽 속 건물 | 솔 라이터(Saul Leiter): 반사, 비침, 일부를 가리기 | [EyeEm](https://eyeem.com/blog/10-lessons-we-can-learn-from-street-photographer-saul-leiter) |
+| 세 겹 거리 | 알렉스 웹(Alex Webb): 여러 겹의 구성, 한자리에서 기다리기 | [Urth](https://magazine.urth.co/articles/alex-webb-street-photography) |
+| 가로등 실루엣 | 2025 iPhone Photography Awards 대상 "Viajero Nocturno": 가로등 하나와 한 사람의 실루엣 | [My Modern Met](https://mymodernmet.com/2025-ippawards/) |
+| 가지와 불빛 | 같은 대회 올해의 사진가 1위 "Passage": 밝은 빌딩 앞 겨울 가지의 실루엣 | [PetaPixel](https://petapixel.com/2025/08/15/all-40-breathtaking-winners-from-the-2025-iphone-photography-awards/) |
+| 구멍 너머 도시 | 같은 대회 입상작: 벽의 틈으로 보이는 구름 하나 | [121clicks](https://121clicks.com/inspirations/2025-iphone-photography-awards-winners/) |
+| 작은 사람 큰 자연, 능선 위 실루엣, 외딴 하나 | 작은 사람으로 크기 보여 주기, 밝은 배경과 분리, 여백 | [Mikko Lagerstedt](https://mikkolagerstedt.com/blog/add-scale-to-landscape-photography), [Adobe](https://www.adobe.com/creativecloud/photography/discover/minimalist-photography) |
+| 굽은 길 끝, S자 물길 | S자 곡선, 높은 곳에서 보기 | [Digital Photography School](https://digital-photography-school.com/s-curve-landscape-photography-composition-technique/), [Light Stalking](https://www.lightstalking.com/s-curve/) |
+| 풀잎 너머, 잎 사이 도시 | 렌즈 가까이 잎을 두고 틈으로 찍기 | [Revell Photography](https://revellphotography.com/nature-photography-ideas/) |
+| 물웅덩이 도시, 물에 뜬 하늘 | 렌즈를 물 가까이 대기, 비친 하늘과 떠 있는 잎 | [Photogpedia](https://photogpedia.com/phone-photography-ideas/), [Pictours](https://pictours.ie/the-unexpected-phone-photography-trick-that-instantly-improves-your-shots-use-a-reflection-surface/) |
+| 건물 끝에 걸린 달 | 멀리 물러나 확대하고 달이나 해를 뒤에 두기 | [Focal Fun](https://focalfun.com/iphone-camera-tricks/) |
+| 빌딩 앞 한 그루, 틈에서 핀 꽃, 반은 숲 반은 도시 | 자연물과 인공물의 대비 | [Fstoppers](https://fstoppers.com/education/ultimate-guide-composition-part-two-beyond-basics-32902) |

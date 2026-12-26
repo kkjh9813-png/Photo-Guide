@@ -1,5 +1,6 @@
 // 스냅 사진 구도. 사진가들이 자주 쓰는 구도를 폰이 재면서 안내한다 (출처: docs/advice-sources.md)
 // size: 사람 키가 화면에서 차지할 비율 (by가 head면 코에서 어깨까지) · at: 기준점(eye 눈, mid 가운데, feet 발) · x, y: 놓을 자리 (x가 없으면 삼분할선)
+import { setup, edge } from './stories.js';
 import { move, phone, step, turn, done, betterZoom } from './common.js';
 export const SNAP = {
   gaze: { name: '시선 여백', size: [0.5, 0.92], at: 'eye', y: 1 / 3 },
@@ -28,7 +29,7 @@ const say = (o, text) => {
 };
 // x: { down: 폰이 아래를 보는 각도, roll: 시계 방향으로 기운 각도, props: 소품 목록, shade: {inside, around} }. 모르면 null
 export function advise(m, key, zoom, st, x, first) {
-  const M = SNAP[key],
+  const M = typeof key === 'string' ? SNAP[key] : key, // stories.js의 구도는 규칙을 그대로 받는다
     slack = st.ok ? 0.035 : 0,
     [lo, hi] = M.size,
     big = M.by === 'head' ? m.head : m.h,
@@ -37,15 +38,17 @@ export function advise(m, key, zoom, st, x, first) {
     ay = { eye: m.eyeY, mid, feet: m.bottom }[M.at];
   if (Math.abs(m.turn) > 0.3) st.side = m.turn > 0 ? 1 / 3 : 2 / 3; // 바라보는 쪽을 비운다
   else if (!st.side || Math.abs(m.cx - st.side) > 0.24) st.side = m.cx < 0.5 ? 1 / 3 : 2 / 3;
-  const target = { x: M.x ?? st.side, y: M.y },
+  const target = { x: M.x === 'edge' ? edge(st, m.cx) : (M.x ?? st.side), y: M.y },
     anchor = { x: m.cx, y: ay },
     o = { anchor, target, ok: false, tip: first, zoom: null, boxes: [m], pairs: [{ a: anchor, t: target }], lines: [] };
   const sized = (dir, text, known = true) => {
     o.zoom = betterZoom(zoom, dir, known ? big / want : 1.5);
     return step(o, dir < 0 ? 'back' : 'near', text, known && big / want);
   };
-  // 폰 자세부터
-  if (M.down && x.down !== null) {
+  // 줌과 폰 자세부터
+  if (M.tips) {
+    if (setup(o, M, st, x.view === 'live' ? x : null)) return o;
+  } else if (M.down && x.down !== null) {
     if (x.down > M.down[1] + (st.ok ? 2 : 0)) return say(o, M.say[1]);
     if (x.down < M.down[0] - (st.ok ? 2 : 0)) return say(o, M.say[0]);
   }

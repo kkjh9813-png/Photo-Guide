@@ -109,8 +109,28 @@ final class Eyes {
     }
 
     /// 무엇을 찍은 화면인지 (방, 가구, 바깥 …). 실내와 건물을 가르는 데 쓴다. 못 쓰면 nil
-    func place(_ buffer: CVPixelBuffer) -> [String: Double]? {
+    func place(_ buffer: CVPixelBuffer) -> [String: Double]? { tags(buffer, in: nil) }
+
+    /// 눈에 띄는 것을 찾고, 가장 확실한 것이 무엇인지 이름표를 붙인다. 없으면 nil
+    func subject(_ buffer: CVPixelBuffer) -> Brain.Subject? {
+        let request = VNGenerateObjectnessBasedSaliencyImageRequest()
+        Self.useCPU(request)
+        do {
+            try VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up, options: [:]).perform([request])
+        } catch {
+            return nil
+        }
+        let found = (request.results?.first?.salientObjects ?? []).sorted { $0.confidence > $1.confidence }
+        guard let best = found.first else { return nil }
+        return Brain.Subject(boxes: found.map {
+            let box = $0.boundingBox
+            return [Double(box.minX), 1 - Double(box.maxY), Double(box.width), Double(box.height), Double($0.confidence)]
+        }, tags: tags(buffer, in: best.boundingBox) ?? [:])
+    }
+
+    private func tags(_ buffer: CVPixelBuffer, in area: CGRect?) -> [String: Double]? {
         let request = VNClassifyImageRequest()
+        if let area { request.regionOfInterest = area.intersection(CGRect(x: 0, y: 0, width: 1, height: 1)) }
         Self.useCPU(request)
         do {
             try VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up, options: [:]).perform([request])

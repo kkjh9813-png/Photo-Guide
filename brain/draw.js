@@ -2,6 +2,7 @@
 // 선: { d: [0,x,y 이동 | 1,x,y 선 | 2,cx,cy,r,시작각,끝각,시계방향], c: 색, a: 투명도, w: 굵기, f: 채우기, dash }
 // 글자: { t: 글, x, y, s: 크기, c: 색, left: 왼쪽 맞춤 } — y는 글자 아랫줄
 import { S, onReset } from './state.js';
+import { STORIES, gridOf } from './guide/stories.js';
 const YELLOW = '#ffd60a',
   WHITE = '#ffffff',
   BLACK = '#000000',
@@ -123,7 +124,8 @@ const T3 = [
 export function overlay(d) {
   const { W, H } = S,
     use = d?.use || d?.kind || (S.mode === 'auto' ? 'thirds' : S.mode),
-    [vs, hs] = GRID[S.scene][use] || T3,
+    own = STORIES[S.scene]?.[use],
+    [vs, hs] = own ? gridOf(own) : GRID[S.scene]?.[use] || T3,
     g = [...vs.flatMap((x) => [0, x * W, 0, 1, x * W, H]), ...hs.flatMap((y) => [0, 0, y * H, 1, W, y * H])],
     out = [
       { d: g, c: BLACK, a: 0.25, w: 3 },

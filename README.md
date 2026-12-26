@@ -1,6 +1,6 @@
 # Photo Guide
 
-사진을 찍을 때 구도를 실시간으로 알려 주는 아이폰 카메라 앱. 인물, 실내, 카페, 풍경, 건물을 스스로 알아보고 폰을 어디로 얼마나 움직이면 좋을지 화살표로 보여 준다.
+사진을 찍을 때 구도를 실시간으로 알려 주는 아이폰 카메라 앱. 인물, 실내, 카페, 자연, 도시와 이들이 섞인 장면을 스스로 알아보고 폰을 어디로 얼마나 움직이면 좋을지 화살표로 보여 준다.
 영상과 사진은 폰 밖으로 나가지 않는다. 앱에는 인터넷에 접속하는 코드가 없다.
 
 - 개발 규칙과 구조: [CLAUDE.md](CLAUDE.md)
@@ -40,7 +40,7 @@ node --test tests/*.mjs
 
 GitHub에 올리면 다음을 자동으로 확인한다.
 
-1. 구도 판단 검사 48개
+1. 구도 판단 검사 55개
 2. 아이폰용 빌드와 설치 파일(IPA) 만들기
 3. 가상 아이폰 17에서 앱을 켜 화면 배치, 사진 보관, 인식 점검
 4. 맥에서 사람 관절과 얼굴 인식 결과 출력
@@ -88,6 +88,8 @@ GitHub에 올리면 자동으로 빌드한다. 올리지 않고 다시 만들려
 | 사람과 물건 찾기 | `App/Guide/Eyes.swift` |
 | 인물·카페·풍경·건물·일반 안내 규칙과 문구 | `brain/guide/` 의 각 파일 |
 | 역광, 어두움, 흔들림, 얼굴 그늘, 눈 감음 기준과 문구 | `brain/guide/light.js` |
+| 흔하지 않은 구도 46가지 (이름, 설명, 조언, 자리) | `brain/guide/stories.js` |
+| 눈에 띄는 주제 찾기 | `brain/detect/star.js` |
 | 스냅 구도 7가지 | `brain/guide/snap.js` |
 | 사진가 조언의 기준과 문구 | `brain/guide/coach.js` |
 | 예시 그림 제목과 설명 | `brain/guide/examples.js` |
@@ -98,7 +100,7 @@ GitHub에 올리면 자동으로 빌드한다. 올리지 않고 다시 만들려
 | 장면 자동 인식 | `brain/detect/decide.js`, `scene.js` |
 | 화살표, 구도선, 테두리 모양 | `brain/draw.js` |
 | 앱 이름, 버전, 권한 문구 | `project.yml` |
-| 예시 그림 | `tools/art/make.py` |
+| 예시 그림 | `tools/art/make.py`, `tools/art/stories.py` |
 | 아이콘 | `tools/icon/icon.svg`, `tools/icon/make.py` |
 | 물건 인식 모델 | `tools/model/to_ml.py` |
 

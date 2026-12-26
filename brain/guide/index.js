@@ -4,6 +4,7 @@ import * as cafe from './cafe.js';
 import * as land from './landscape.js';
 import * as city from './building.js';
 import * as room from './room.js';
+import { wild, urban, view, mix } from './stories.js';
 import * as free from './free.js';
-export const SCENES = { person, room, cafe, land, city, free };
-export const TITLES = { person: '인물', room: '실내', land: '풍경', city: '도시·건물', cafe: '카페', free: '일반' }; // 메뉴에 보이는 순서
+export const SCENES = { person, wild, urban, room, land, view, mix, city, cafe, free };
+export const TITLES = { person: '인물', wild: '자연+인물', urban: '도시+인물', room: '실내', land: '자연·풍경', view: '도시풍경', mix: '도시+자연', city: '도시·건물', cafe: '카페', free: '일반' }; // 메뉴에 보이는 순서

@@ -194,7 +194,7 @@ final class AlbumController: UIViewController {
 
     /// 공유 창에서 Claude 앱을 고르면 사진과 질문이 함께 간다. 촬영 시각과 기기 이름은 빼고 보낸다
     private func ask() {
-        let what = ["person": "인물 사진", "cafe": "카페의 음료와 디저트 사진", "room": "실내 공간 사진", "land": "풍경 사진", "city": "건물과 도시 사진"][shot?.scene ?? ""] ?? "제가 찍은 사진"
+        let what = ["person": "인물 사진", "cafe": "카페의 음료와 디저트 사진", "wild": "자연 속 인물 사진", "urban": "도시 속 인물 사진", "view": "도시 풍경 사진", "mix": "도시와 자연이 함께 있는 사진", "room": "실내 공간 사진", "land": "풍경 사진", "city": "건물과 도시 사진"][shot?.scene ?? ""] ?? "제가 찍은 사진"
         let text = what + "이에요. 폰으로 다시 찍는다면 무엇을 바꾸면 좋을지, 지금 바로 할 수 있는 행동 3가지를 효과가 큰 순서로 짧게 알려주세요. 서는 위치, 폰 높이와 각도, 빛, 배경 정리를 봐주세요."
         guard let image = picture.image else { return }
         let clean = UIGraphicsImageRenderer(size: image.size, format: .init(for: UITraitCollection(displayScale: 1)))

@@ -46,7 +46,16 @@ jobs:
           name: PhotoGuide-ipa
           path: PhotoGuide.ipa
           retention-days: 30
+      - name: 갤러리와 함께 지우기 확인
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if x['name']=='iPhone 17']; print(d[-1]['udid'])")
+          xcrun simctl bootstatus "$ID" -b > /dev/null
+          # 사진 권한은 명령으로 줄 수 없다. 이 검사가 권한 창에서 '전체 접근 허용'을 누르고, 다음 점검이 그 권한을 이어 쓴다
+          xcodebuild test -project PhotoGuide.xcodeproj -scheme DeleteTests -destination "id=$ID" -derivedDataPath sim \
+            CODE_SIGNING_ALLOWED=NO > ui.log 2>&1 || { grep -E "CHECK|error:|Failing|failed" ui.log | sort -u | cut -c1-3000 | head -40; exit 1; }
+          grep -E "CHECK|Test Case.*passed" ui.log
       - name: 가상 아이폰에서 켜 보기
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           xcodebuild -project PhotoGuide.xcodeproj -scheme PhotoGuide -configuration Debug \
@@ -56,23 +65,12 @@ jobs:
           xcrun simctl bootstatus "$ID" -b > /dev/null
           xcrun simctl install "$ID" sim/Build/Products/Debug-iphonesimulator/PhotoGuide.app
           xcrun simctl privacy "$ID" grant camera com.photoguide.camera || true
-          xcrun simctl privacy "$ID" grant photos-add com.photoguide.camera || true
-          xcrun simctl privacy "$ID" grant photos com.photoguide.camera || true
           (sleep 150; xcrun simctl terminate "$ID" com.photoguide.camera) > /dev/null 2>&1 &
           xcrun simctl launch --console-pty "$ID" com.photoguide.camera -selfcheck "$PWD/tests/photos" > check.log 2>&1 || true
           grep -E "CHECK|오류|못함|Fatal|error|crash|constraint" check.log | head -150
           CARD="$(xcrun simctl get_app_container "$ID" com.photoguide.camera data)/tmp/card.jpg"
           if [ -f "$CARD" ]; then echo "CARD $(base64 -i "$CARD" | tr -d '\n' | fold -w 4000 | tr '\n' ' ')" | tr ' ' '\n' | sed 's/^/CARD:/'; fi # 설명 카드 화면. 눈으로 볼 때 쓴다
           grep -q "CHECK DONE 실패 0개" check.log
-      - name: 갤러리와 함께 지우기 확인
-        if: ${{ !cancelled() }}
-        run: |
-          ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([x for v in json.load(sys.stdin)['devices'].values() for x in v][0]['udid'])")
-          xcrun simctl privacy "$ID" reset all com.photoguide.camera || true # 처음 설치한 폰처럼 권한 창부터 본다
-          xcrun simctl privacy "$ID" grant camera com.photoguide.camera || true
-          xcodebuild test -project PhotoGuide.xcodeproj -scheme DeleteTests -destination "id=$ID" -derivedDataPath sim \
-            CODE_SIGNING_ALLOWED=NO > ui.log 2>&1 || { grep -E "CHECK|error:|Failing|failed" ui.log | sort -u | head -40; exit 1; }
-          grep -E "CHECK|Test Case.*passed" ui.log
       - name: 맥에서 사람 인식 확인
         continue-on-error: true
         run: |

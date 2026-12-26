@@ -14,6 +14,7 @@ import { forgetAuto, shot, announce } from './guide/auto.js';
 import { exampleFor } from './guide/examples.js';
 import { coach, rotate } from './guide/coach.js';
 import { explain, remember } from './guide/ideas.js';
+import { see, carry, forget as forgetMade } from './guide/compose.js';
 import { PROPS, shade } from './guide/snap.js';
 let shown = null, // 지금 보이는 안내
   cand = '',
@@ -128,6 +129,8 @@ globalThis.brain = {
   begin(view, scene) {
     S.view = view;
     S.sight = {};
+    S.tapAt = null;
+    forgetMade();
     S.mode = 'auto';
     fixed = SCENES[scene] ? scene : null;
     fresh = true;
@@ -152,10 +155,12 @@ globalThis.brain = {
     S.picked = SCENES[scene] ? scene : null;
     S.pickedMode = S.picked && SCENES[scene].modes[mode] ? mode : 'auto';
     S.mode = 'auto';
+    const keep = S.picked === 'now' && carry(); // 즉석 구도는 보고 있던 주제를 그대로 쓴다
     forget();
     forgetAuto();
     resetGuide(true);
     if (S.picked) restore();
+    if (keep) keep();
   },
   // 한 장 찍었을 때. 자동이면 다음에는 다른 구도를 권한다
   shot() {
@@ -164,22 +169,25 @@ globalThis.brain = {
   // 이번에 무엇을 살펴볼지
   plan() {
     if (S.view === 'still') {
-      asked = { pose: true, things: true, city: true, land: true, light: false, face: false, place: true, subject: true };
+      asked = { scan: false, pose: true, things: true, city: true, land: true, light: false, face: false, place: true, subject: true };
       return JSON.stringify(asked);
     }
     const bright = ++turn % 3 === 0; // 빛은 세 번에 한 번만 본다
-    const more = nextProbe();
+    const more = nextProbe(),
+      now = S.scene === 'now';
     asked = {
-      pose: withPeople(S.scene) || more === 'pose',
-      things: S.scene === 'cafe' || more === 'things' || turn % 12 === 7 || (S.mode === 'flow' && bright),
-      city: ['city', 'room', 'view'].includes(S.scene) || more === 'out',
+      pose: withPeople(S.scene) || more === 'pose' || (now && turn % 4 === 1),
+      things: S.scene === 'cafe' || more === 'things' || turn % 12 === 7 || (S.mode === 'flow' && bright) || (now && turn % 4 === 2),
+      city: ['now', 'city', 'room', 'view'].includes(S.scene) || more === 'out',
       land: ['cafe', 'land', 'free', 'mix', 'wild', 'urban'].includes(S.scene) || more === 'out',
       light: bright,
       face: bright && withPeople(S.scene),
       place: more === 'out' || turn % 12 === 4, // 실내인지 바깥인지
       subject: turn % 6 === 1 && !S.marks.length && !withPeople(S.scene) && S.scene !== 'cafe', // 눈에 띄는 것
     };
-    return JSON.stringify(asked);
+    // 다른 장면에서도 가끔 선과 빈 곳을 보고 새 구도를 만들어 제안한다
+    asked.scan = !now && turn % 6 === 3;
+    return JSON.stringify({ ...asked, city: asked.city || asked.scan });
   },
   // 살펴본 결과로 안내 만들기. city, land는 RGBA 화소
   step(text, city, land) {
@@ -194,7 +202,11 @@ globalThis.brain = {
     if (q.poseDone) note.pose((got.body = toLandmarks(q.pose || fromFace(q.faces), S.ar)));
     if (q.faces) faces = q.faces;
     if (q.things) note.things((got.things = readThings(q.things)));
-    if (city) got.city = read(city, q.city[0], q.city[1], true);
+    if (city) {
+      const f = read(city, q.city[0], q.city[1], true);
+      if (asked.city) got.city = f;
+      if (asked.scan) see(f);
+    }
     if (got.things)
       S.props = got.things.filter((d) => PROPS[d.key] && d.score >= 0.35).sort((a, b) => b.w * b.h - a.w * a.h);
     if (land && S.mode === 'sil') S.shade = S.body && shade(land, q.land[0], q.land[1], S.body);
@@ -245,10 +257,12 @@ globalThis.brain = {
     if (i < 0 && known) return; // 이미 찾은 물건이면 초점만 맞춘다
     if (i >= 0) S.marks.splice(i, 1);
     else {
-      if (S.scene !== 'cafe') S.marks = [];
+      if (S.scene !== 'cafe' && !(S.scene === 'now' && S.mode === 'tri')) S.marks = [];
       else if (S.marks.length > 2) S.marks.shift();
       S.taps = [{ x, y }];
     }
+    S.tapAt = S.now;
+    S.autoMode = S.scene === 'now' ? null : S.autoMode;
     S.st = {};
     shown = null;
   },
@@ -278,6 +292,7 @@ globalThis.brain = {
     forgetMotion();
   },
   turned() {
+    forgetMade();
     resetGuide(true);
   },
 };

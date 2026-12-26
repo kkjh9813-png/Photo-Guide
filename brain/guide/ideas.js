@@ -3,7 +3,9 @@
 import { S, withPeople } from '../state.js';
 import { EXAMPLES } from './examples.js';
 import { MORE } from './coach.js';
+import { made } from './compose.js';
 const NEED = {
+  'now-mine': ['주제 뒤로 지나는 긴 선'], 'now-space': ['빈 벽이나 하늘', 'sky', 'ocean'], 'now-lead': ['길이나 난간', 'road', 'path', 'stairs', 'bridge'], 'now-tri': ['나란히 놓인 물건 셋'], 'now-frame': ['문틀이나 창틀', 'door', 'window', 'arch'], 'now-sym': ['좌우가 똑같은 건물이나 물그림자', 'building', 'bridge'],
   'person-frame': ['문틀이나 창틀', 'door', 'window', 'arch'], 'person-line': ['길이나 계단', 'stairs', 'road', 'path'], 'person-low': ['낮은 꽃이나 풀', 'flower', 'grass'],
   'person-flow': ['가방이나 컵', 'handbag', 'backpack', 'cup'], 'person-sil': ['밝은 창문이나 노을', 'window', 'sunset_sunrise'],
   'person-mirror': ['거울', 'mirror'], 'person-umbrella': ['우산', 'umbrella'], 'person-peek': ['반쯤 열린 문', 'door'], 'person-shoulder': ['친구 한 명'],
@@ -70,8 +72,10 @@ export function ideas(key) {
 // 예시 그림에 설명과 제안을 붙인다
 export function explain(e) {
   const list = ideas(e.key).sort((a, b) => b.seen - a.seen),
-    turns = list.some((i) => i.seen) ? list.filter((i) => i.seen) : list,
-    now = turns[Math.floor(S.now / TURN_MS) % turns.length];
-  return { ...e, need: NEED[e.key]?.[0] || '', tips: (MORE[e.key] || []).slice(0, 3), ideas: list, hint: now ? `${now.when} '${now.title}'` : '' };
+    fresh = made(e.key), // 지금 화면에서 만든 구도 (compose.js). 있으면 먼저 번갈아 보인다
+    turns = [...fresh, ...(list.some((i) => i.seen) ? list.filter((i) => i.seen) : fresh.length ? [] : list)],
+    tapped = S.now - (S.tapAt ?? -1e9) < TURN_MS && fresh[0],
+    now = tapped || turns[Math.floor(S.now / TURN_MS) % turns.length];
+  return { ...e, need: NEED[e.key]?.[0] || '', tips: (MORE[e.key] || []).slice(0, 3), ideas: list, made: fresh, hint: now ? `${now.when}${fresh.includes(now) ? ' →' : ''} '${now.title}'` : '' };
 }
 export const needs = NEED;

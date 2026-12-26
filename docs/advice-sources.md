@@ -76,3 +76,7 @@
 | 문틈 엿보기, 방 너머 방 | 문을 액자로 써서 시선 모으기 | [SLR Lounge](https://www.slrlounge.com/portrait-photography/) |
 | 어깨 너머 | 앞쪽에 다른 사람을 걸쳐 주인공으로 시선 보내기 | [Digital Photography School](https://digital-photography-school.com/6-creative-composition-techniques-boost-your-images/) |
 | 멈춘 한 사람 | 한 사람은 멈추고 둘레만 움직이기 | [Digital Camera World](https://www.digitalcameraworld.com/uk/tutorials/home-photography-ideas-motion-blur-portraiture) |
+
+## 즉석 구도 7가지
+
+여백(네거티브 스페이스), 이끄는 선(리딩 라인), 삼분할, 삼각형, 액자, 대칭은 사용자가 이름을 들어 요청한 널리 알려진 구도 원칙이다. 특정 글에서 옮긴 문장은 없다. 자리를 고르는 점수(선은 삼분할 선에, 주제는 잘리지 않게, 선과 주제는 서로 반대쪽에, 대각선은 모서리에서 시작)는 이 원칙을 숫자로 바꾼 어림값이다(`brain/guide/compose.js`의 `best`).

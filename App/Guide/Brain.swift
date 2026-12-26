@@ -7,7 +7,7 @@ final class Brain {
     struct Plan: Decodable {
         let pose: Bool, things: Bool, city: Bool, land: Bool, light: Bool, face: Bool, place: Bool, subject: Bool
     }
-    struct Shape: Decodable { // brain/draw.js 맨 위에 설명이 있다
+    struct Shape: Decodable, Equatable { // brain/draw.js 맨 위에 설명이 있다
         let d: [Double]?, w: Double?, a: Double?, f: String?, dash: [Double]?
         let t: String?, x: Double?, y: Double?, s: Double?, left: Int?
         let c: String
@@ -23,9 +23,11 @@ final class Brain {
         let key: String, title: String, text: String
         let need: String, tips: [String] // 필요한 것과 찍는 법
         let ideas: [Idea], hint: String // 바꿔 볼 구도와 한 줄 제안
+        let made: [Idea] // 지금 화면에서 찾은 선, 빈 곳, 대칭으로 만든 구도 (brain/guide/compose.js)
     }
     struct Idea: Decodable, Equatable { // brain/guide/ideas.js
         let key: String, scene: String, mode: String, title: String, when: String, seen: Bool
+        let draw: [Shape]? // 즉석 구도의 작은 미리보기. 42 x 56 크기에 맞춘 그림
     }
     struct Note: Decodable { // 찍은 사진에서 찾은 문제
         let key: String, text: String, tip: String

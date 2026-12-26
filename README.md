@@ -40,7 +40,7 @@ node --test tests/*.mjs
 
 GitHub에 올리면 다음을 자동으로 확인한다.
 
-1. 구도 판단 검사 60개
+1. 구도 판단 검사 74개
 2. 아이폰용 빌드와 설치 파일(IPA) 만들기
 3. 가상 아이폰 17에서 앱을 켜 화면 배치, 사진 보관, 인식 점검
 4. 맥에서 사람 관절과 얼굴 인식 결과 출력
@@ -90,6 +90,7 @@ GitHub에 올리면 자동으로 빌드한다. 올리지 않고 다시 만들려
 | 역광, 어두움, 흔들림, 얼굴 그늘, 눈 감음 기준과 문구 | `brain/guide/light.js` |
 | 흔하지 않은 구도 76가지 (이름, 설명, 조언, 자리) | `brain/guide/stories.js` |
 | 왼쪽 위 예시 카드의 설명과 제안 | 내용은 `brain/guide/ideas.js`, 모양은 `App/Screen/ExampleView.swift`, `ExampleCard.swift` |
+| 즉석 구도 (선, 여백, 대칭 등으로 만들기) | 만드는 규칙과 문구는 `brain/guide/compose.js`, 화면에서 찾기는 `brain/detect/scan.js` |
 | 눈에 띄는 주제 찾기 | `brain/detect/star.js` |
 | 스냅 구도 7가지 | `brain/guide/snap.js` |
 | 사진가 조언의 기준과 문구 | `brain/guide/coach.js` |

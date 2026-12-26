@@ -8,6 +8,7 @@ import * as landGuide from '../guide/landscape.js';
 import * as cityGuide from '../guide/building.js';
 import * as roomGuide from '../guide/room.js';
 import * as freeGuide from '../guide/free.js';
+import * as composeGuide from '../guide/compose.js';
 import * as stories from '../guide/stories.js';
 import { track, starBox } from './star.js';
 import { nextAuto } from '../guide/auto.js';
@@ -209,6 +210,11 @@ export function look(got, now) {
   if (S.scene === 'cafe') {
     if (got.land) lines(got.land);
     return cafe(got.things || []);
+  }
+  if (S.scene === 'now') {
+    if (!got.city) return null;
+    composeGuide.choose(got, now);
+    return composeGuide.advise(lines(got.city), got, now);
   }
   const f = ['city', 'room', 'view'].includes(S.scene) ? got.city : got.land;
   return f ? outdoors(lines(f)) : null;

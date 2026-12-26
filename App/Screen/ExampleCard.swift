@@ -1,6 +1,7 @@
 import UIKit
 
-/// 왼쪽 위 그림을 누르면 열리는 설명 카드. 지금 구도의 설명과 "무엇이 있으면 이렇게 바꿀 수 있다"는 제안 세 가지
+/// 왼쪽 위 그림을 누르면 열리는 설명 카드. 지금 구도의 설명과 "무엇이 있으면 이렇게 바꿀 수 있다"는 제안 세 가지.
+/// 지금 화면에서 만든 구도가 있으면 맨 위에 보인다
 final class ExampleCard: UIView {
     var onPick: ((_ scene: String, _ mode: String) -> Void)?
     var onClose: (() -> Void)?
@@ -59,6 +60,11 @@ final class ExampleCard: UIView {
         head.alignment = .center
         list.addArrangedSubview(head)
 
+        if !example.made.isEmpty {
+            add(title: "지금 화면에서 만든 구도")
+            for idea in example.made { list.addArrangedSubview(row(idea)) }
+        }
+
         add(title: "이렇게 찍어보세요")
         for tip in example.tips { list.addArrangedSubview(label("• " + tip, 14, .regular, Self.soft)) }
 
@@ -92,12 +98,20 @@ final class ExampleCard: UIView {
         look.image = UIGraphicsImageRenderer(size: CGSize(width: 42, height: 56)).image { _ in
             let area = CGRect(x: 0, y: 0, width: 42, height: 56)
             UIBezierPath(roundedRect: area, cornerRadius: 6).addClip()
-            UIImage(named: idea.key)?.draw(in: area)
+            if let shapes = idea.draw {
+                UIColor(white: 0.3, alpha: 1).setFill()
+                UIRectFill(area)
+                let plan = GuideView(frame: area)
+                plan.shapes = shapes
+                plan.draw(area)
+            } else {
+                UIImage(named: idea.key)?.draw(in: area)
+            }
         }.withRenderingMode(.alwaysOriginal)
         look.imagePadding = 12
         look.titleAlignment = .leading
         look.titlePadding = 3
-        var when = AttributedString(idea.when + (idea.seen ? " · 지금 보여요" : ""))
+        var when = AttributedString(idea.when + (idea.seen && idea.draw == nil ? " · 지금 보여요" : ""))
         when.font = .systemFont(ofSize: 13, weight: .regular)
         when.foregroundColor = idea.seen ? .guideGreen : Self.soft
         var name = AttributedString(idea.title)

@@ -1,4 +1,4 @@
-# 예시 그림 120장 (모두 새로 그린 것), 300x400
+# 예시 그림 127장 (모두 새로 그린 것), 300x400
 # 준비: pip install playwright && playwright install chromium   실행: python tools/art/make.py
 import os,json
 from playwright.sync_api import sync_playwright

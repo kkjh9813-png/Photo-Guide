@@ -1,4 +1,4 @@
-# 흔하지 않은 구도의 예시 그림 76장. make.py의 사람, 나무, 건물 그리기를 빌려 쓴다 (모두 새로 그린 것)
+# 흔하지 않은 구도의 예시 그림 76장과 즉석 구도 그림 7장. make.py의 사람, 나무, 건물 그리기를 빌려 쓴다 (모두 새로 그린 것)
 import random
 T=[100,200]  # 삼분할 세로선
 def pictures(m):
@@ -162,4 +162,14 @@ def pictures(m):
     A['free-repeat']=(bg('#8fb0a0')+''.join(f'<g transform="translate({x+(y//86%2)*20-10} {y}) rotate(-8)"><path fill="{c}" d="M-26 0a26 26 0 0 1 52 0z"/><path fill="{d}" d="M-9 0a9 26 0 0 1 18 0z"/><path d="M0 0v22q0 8 8 6" stroke="#5b4230" stroke-width="3" fill="none"/></g>' for y in range(20,440,86) for x in range(0,340,66) for c,d in [('#d8374a','#f2b9a4')]),(T,[133.3,266.7]))
     A['free-through']=(bg('#6f8a68')+soft(tower(60,120,60)+tower(240,150,70,c='#e9dfce',d='#c3b49b')+path('M0 300h300v100H0z','url(#grass)'),7)+clip('gl','<path d="M66 60h168l-18 280H84z"/>',path('M0 0h300v400H0z','url(#day)')+tower(150,120,64,c='#c98a5a',d='#a86f45')+path('M0 300h300v100H0z','url(#grass)'))+path('M66 60h168l-18 280H84z','#fff','opacity=".14"')+line('M66 60h168l-18 280H84z','#fff',4,'opacity=".8"')+path('M84 74h16l10 250H98z','#fff','opacity=".4"'),([150],[192]))
     A['free-color']=(bg('#5f8f8a')+''.join(f'<ellipse cx="{x+(y//50%2)*24}" cy="{y}" rx="23" ry="21" fill="{R.choice(["#7fb0a8","#74a69e","#8bbab2"])}"/><ellipse cx="{x+(y//50%2)*24-7}" cy="{y-7}" rx="6" ry="4" fill="#fff4"/>' for y in range(6,420,50) for x in range(-20,320,50))+dot(200,256,26,'#ffd34d')+dot(192,248,6,'#fff',.6),(T,[256]))
+    # ---- 즉석 구도. 노란 선은 앱이 화면에서 찾은 선이라는 뜻
+    Y='#ffd60a'
+    found=lambda d: line(d,'#000',8,'opacity=".45"')+line(d,Y,5)
+    A['now-mine']=(bg('url(#dusk)')+path('M0 262h300v138H0z','url(#sea)')+path('M0 262h300v26H0z','#5b4230')+person(200,262,150)+found('M0 262h300'),(T,[266.7]))
+    A['now-space']=(bg('#d9e4e6')+path('M0 352h300v48H0z','#b8c6c9')+person(64,352,96)+f'<path d="M112 34h166v290H112z" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="12 10"/>',(T,[]))
+    A['now-lead']=(bg('url(#day)')+hill(170)+path('M0 168h300v232H0z','url(#grass)')+path('M0 400L186 168h28L300 330v70z','#b9a58c')+person(200,196,84)+found('M0 400L186 170')+found('M300 332L214 170'),(T,[168]))
+    A['now-thirds']=(bg('url(#rose)')+path('M0 300h300v100H0z','url(#lake)')+path('M150 292q50 18 100 0l-12 26h-74z','#5b4230')+path('M198 288V170l46 104z','#fff')+path('M192 288V190l-30 88z','#f2e4d0'),(T,[266.7]))
+    A['now-tri']=(m['cloth']+m['cup'](150,116,38)+m['cake'](78,268,38)+m['book'](226,272,.9)+found('M150 116L78 268L226 272z'),([150],[200]))
+    A['now-frame']=(bg('#4a3f37')+path('M58 52h184v296H58z','url(#day)')+path('M58 250h184v98H58z','url(#grass)')+tree(150,276,1.15)+found('M58 52h184v296H58z'),([150],[200]))
+    A['now-sym']=(m['arch']+found('M150 24v352'),([150],[]))
     return A

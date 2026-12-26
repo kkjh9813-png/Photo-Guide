@@ -77,7 +77,7 @@ test('찍기 전에도 어두우면 알려 준다', () => assert.match(run({ lan
 test('밝으면 빛 안내가 없다', () => assert.equal(run({}).light, ''));
 test('예시 그림이 모두 있다', () => {
   const keys = Object.keys(EXAMPLES);
-  assert.equal(keys.length, 120);
+  assert.equal(keys.length, 127);
   for (const k of keys) assert.ok(fs.existsSync(new URL(`../App/Assets.xcassets/Examples/${k}.imageset/${k}.png`, import.meta.url)), k);
   assert.equal(run({ things: [cup(0.3, 0.05, 0.4, 0.4)] }).example.key, 'cafe-center');
   assert.equal(run({ pose: joints(0.3, 0.1, 0.8) }).example.key, 'person-full');
@@ -108,11 +108,11 @@ test('고칠 점이 없으면 조언이 돌아가며 바뀐다', () => {
   assert.equal(tips.size, 5);
 });
 test('조언의 첫 줄이 기본 도움말과 같다', () => {
-  const guides = ['person', 'cafe', 'landscape', 'building', 'room', 'free'].map((n) => read(`brain/guide/${n}.js`)).join();
+  const guides = ['person', 'cafe', 'landscape', 'building', 'room', 'free', 'compose'].map((n) => read(`brain/guide/${n}.js`)).join();
   const snaps = ['gaze', 'frame', 'line', 'low', 'flow', 'sil', 'dutch', 'close', 'high', 'back']; // 스냅 구도는 첫 줄을 그대로 가져다 쓴다
   const body = read('brain/guide/coach.js').split('export const MORE')[1];
   const first = [...body.matchAll(/^  '([a-z-]+)': \[\n    '([^']+)'/gm)];
-  assert.equal(first.length, 44); // stories.js의 76가지는 한 목록을 같이 써서 어긋나지 않는다
+  assert.equal(first.length, 51); // stories.js의 76가지는 한 목록을 같이 써서 어긋나지 않는다
   for (const [, k, t] of first) if (!(k.startsWith('person-') && snaps.includes(k.split('-')[1]))) assert.ok(guides.includes(`'${t}'`), k + ': ' + t);
 });
 
@@ -183,7 +183,7 @@ const pick = (scene, mode, more) => {
 };
 test('메뉴의 모든 구도에 예시 그림과 조언이 있다', () => {
   const menu = JSON.parse(B.menu());
-  assert.deepEqual(menu.map((s) => s.name), ['인물', '자연+인물', '도시+인물', '실내', '자연·풍경', '도시풍경', '도시+자연', '도시·건물', '카페', '일반']);
+  assert.deepEqual(menu.map((s) => s.name), ['즉석 구도', '인물', '자연+인물', '도시+인물', '실내', '자연·풍경', '도시풍경', '도시+자연', '도시·건물', '카페', '일반']);
   for (const s of menu)
     for (const m of s.modes)
       if (m.key !== 'auto') for (const f of [MORE, EXAMPLES]) assert.ok(f[`${s.key}-${m.key}`]?.length > 1, s.key + '-' + m.key);

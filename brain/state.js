@@ -1,7 +1,7 @@
 // 여러 파일이 같이 보는 현재 상태
 export const S = {
   view: 'live', // live(카메라) · still(사진 보기)
-  scene: 'free', // person · cafe · land · city · free
+  scene: 'free', // now(즉석 구도) · person · cafe · land · city · free …
   settled: false, // 장면을 한 번이라도 정했는지
   mode: 'auto',
   picked: null, // 메뉴에서 직접 고른 장면. 없으면 자동 인식
@@ -28,6 +28,7 @@ export const S = {
   shade: null, // 인물과 배경의 밝기
   sight: {}, // 최근에 본 것 { 이름: 본 시각 }. 제안을 고를 때 쓴다 (guide/ideas.js)
   now: 0,
+  tapAt: null, // 화면을 누른 시각
   body: null, // 찾은 사람의 크기와 위치
 };
 export const withPeople = (scene) => ['person', 'wild', 'urban'].includes(scene); // 사람을 찾아 안내하는 장면

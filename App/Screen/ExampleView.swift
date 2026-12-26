@@ -63,6 +63,8 @@ final class ExampleView: UIView {
         guard next != example else { return }
         if next.key != example?.key {
             picture.image = UIImage(named: next.key)
+        }
+        if next.title != example?.title { // 즉석 구도는 그림이 같아도 이름이 바뀐다
             title.text = next.title
             small.accessibilityLabel = "예시 그림: " + next.title + ". 누르면 설명과 제안"
         }

@@ -71,7 +71,7 @@ enum SelfCheck {
     private static func menus(_ root: UIView) {
         guard let button = root.subviews.compactMap({ $0 as? SceneMenu }).first else { return log(false, "장면 메뉴") }
         let groups = button.menu?.children.compactMap { $0 as? UIMenu } ?? []
-        log(groups.map(\.title) == ["인물", "자연+인물", "도시+인물", "실내", "자연·풍경", "도시풍경", "도시+자연", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
+        log(groups.map(\.title) == ["즉석 구도", "인물", "자연+인물", "도시+인물", "실내", "자연·풍경", "도시풍경", "도시+자연", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
         button.update(scene: "wild", mode: "tiny") // 가장 긴 이름
         root.setNeedsLayout()
         root.layoutIfNeeded()
@@ -107,7 +107,20 @@ enum SelfCheck {
         look.poseDone = plan.pose
         look.city = [180, 240]
         look.land = [120, 160]
-        guard let example = brain.step(look, city: nil, land: [UInt8](repeating: 120, count: 120 * 160 * 4))?.example else { return log(false, "카드 내용") }
+        guard brain.step(look, city: nil, land: [UInt8](repeating: 120, count: 120 * 160 * 4)) != nil else { return log(false, "카드 내용") }
+        // 아래쪽에 긴 가로선이 있는 화면에서 한 곳을 누르면 그 둘로 만든 구도를 제안하는지 본다
+        func floor(_ w: Int, _ h: Int) -> [UInt8] { (0..<h).flatMap { y in (0..<w).flatMap { _ -> [UInt8] in y > h * 7 / 10 ? [40, 50, 60, 255] : [170, 190, 210, 255] } } }
+        let wide = floor(180, 240), low = floor(120, 160)
+        brain.tap(0.3, 0.45)
+        var last: Brain.Example?
+        for i in 1...30 {
+            guard let next = brain.plan() else { return log(false, "plan") }
+            look.now = Double(i) * 100
+            look.poseDone = next.pose
+            last = brain.step(look, city: next.city ? wide : nil, land: next.land || next.light ? low : nil)?.example ?? last
+        }
+        guard let example = last else { return log(false, "카드 내용") }
+        log(example.made.first?.mode == "mine" && example.made.allSatisfy { $0.draw?.isEmpty == false }, "지금 화면에서 만든 구도: \(example.made.map { $0.when + " " + $0.title })")
         view.update(example, visible: true)
         let controls = view.subviews.compactMap { $0 as? UIControl }
         log(!view.isHidden && controls.count == 2 && controls.allSatisfy { !$0.isHidden && view.bounds.contains($0.frame) }, "작은 예시 그림과 제안: \(example.hint) \(controls.map(\.frame))")
@@ -119,12 +132,12 @@ enum SelfCheck {
         card.layoutIfNeeded()
         let rows = all(card, UIButton.self).filter { $0.accessibilityLabel?.contains("이 구도로") == true }
         let words = all(card, UILabel.self).compactMap(\.text)
-        log(rows.count == 3 && rows.allSatisfy { $0.bounds.height >= 44 && $0.bounds.width > 200 }, "제안 세 줄: \(rows.map(\.bounds.size)) 카드 \(card.bounds.size)")
+        log(rows.count == 3 + example.made.count && rows.allSatisfy { $0.bounds.height >= 44 && $0.bounds.width > 200 }, "제안 줄: \(rows.map(\.bounds.size)) 카드 \(card.bounds.size)")
         log(example.tips.allSatisfy { tip in words.contains { $0.contains(tip) } }, "카드 설명: \(words)")
         let shot = UIGraphicsImageRenderer(size: root.bounds.size, format: .init(for: UITraitCollection(displayScale: 1.5))).image { root.layer.render(in: $0.cgContext) }
         if let data = shot.jpegData(compressionQuality: 0.6) { try? data.write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "card.jpg")) }
         rows.first?.sendActions(for: .touchUpInside)
-        let idea = example.ideas[0]
+        let idea = example.made.first ?? example.ideas[0]
         log(menu.configuration?.title?.hasSuffix(idea.title) == true || menu.configuration?.title?.contains("·") == true, "제안을 누르면 구도가 바뀜: \(menu.configuration?.title ?? "-")")
         menu.onPick?("", "auto")
         view.isHidden = true

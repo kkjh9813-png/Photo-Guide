@@ -118,6 +118,7 @@ const T3 = [
     land: { half: [[1 / 3, 2 / 3], [0.5]], road: [[0.5], [0.42]] },
     city: { center: [[0.5], []], alley: [[0.5], [0.45]], up: [[0.5], [0.5]] },
     room: { center: [[0.5], []], corner: [[0.5], []], wide: [[0.5], []], door: [[0.5], [0.5]] },
+    now: { sym: [[0.5], []], frame: [[0.5], [0.5]], tri: [[0.5], [0.5]] },
     free: { center: [[0.5], [0.5]], close: [[0.5], [0.5]], top: [[0.5], [0.5]] },
   };
 // 구도선, 테두리, 주인공 표시점
@@ -132,6 +133,8 @@ export function overlay(d) {
       { d: g, c: WHITE, a: 0.7, w: 1 },
     ];
   if (!d) return out;
+  // 즉석 구도에서 찾은 선, 틀, 세모
+  for (const p of d.paths || []) out.push(...line(p.flatMap(([x, y], i) => [i ? 1 : 0, x * W, y * H]), 3, d.ok ? GREEN : YELLOW));
   const c = d.ok ? GREEN : CORAL;
   for (const l of d.lines) {
     if (l.roll !== undefined) {

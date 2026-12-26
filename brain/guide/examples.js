@@ -2,6 +2,13 @@
 import { pack } from './stories.js';
 export const EXAMPLES = {
   ...pack((m) => [m.name, m.text]),
+  'now-mine': ['주제와 선', '고른 주제와 배경의 긴 선을 함께'],
+  'now-space': ['여백', '빈 곳을 넓게 두고 주제는 끝에 작게'],
+  'now-lead': ['이끄는 선', '선이 모서리에서 주제로 이어지게'],
+  'now-thirds': ['삼분할', '선이 만나는 점에'],
+  'now-tri': ['삼각형', '셋을 이은 세모를 가운데에'],
+  'now-frame': ['액자', '문틀이나 창틀을 화면과 나란하게'],
+  'now-sym': ['대칭', '닮은 두 쪽의 가운데를 한가운데에'],
   'person-thirds': ['인물 삼분할', '눈을 위쪽 선에, 몸은 한쪽 선에'],
   'person-center': ['인물 중앙', '좌우가 대칭인 배경 가운데에'],
   'person-full': ['전신', '발끝을 화면 아래쪽에 맞추고 낮은 높이에서'],
@@ -54,5 +61,5 @@ export function exampleFor(S, d) {
   if (S.scene === 'city' && S.mode === 'auto' && !S.hold) use = d?.pairs?.[0]?.t.x === 0.5 ? 'center' : 'thirds';
   const key = S.scene + '-' + (use && use !== 'auto' ? use : 'thirds'),
     [title, text] = EXAMPLES[key] || EXAMPLES['free-thirds'];
-  return { key: EXAMPLES[key] ? key : 'free-thirds', title, text };
+  return { key: EXAMPLES[key] ? key : 'free-thirds', title, text, ...d?.about }; // 즉석 구도는 지금 화면에 맞춘 이름과 설명을 쓴다
 }

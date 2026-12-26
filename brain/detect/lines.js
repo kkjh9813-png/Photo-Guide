@@ -5,7 +5,7 @@ export function read(rgba, w, h, city) {
     g = new Float32Array(n);
   for (let i = 0; i < n; i++) g[i] = 0.3 * rgba[i * 4] + 0.59 * rgba[i * 4 + 1] + 0.11 * rgba[i * 4 + 2];
   const b = blur(g, w, h),
-    out = { g: b, w, h, horizon: null, roll: null, lean: 0, top: null, vert: 0 };
+    out = { g: b, w, h, horizon: null, roll: null, lean: 0, top: null, vert: 0, segs: [], m: null };
   const gx = new Float32Array(n),
     gy = new Float32Array(n),
     m = new Float32Array(n);
@@ -19,6 +19,8 @@ export function read(rgba, w, h, city) {
   out.top = skyline(m, w, h);
   if (city) {
     const S = segments(gx, gy, m, w, h);
+    out.segs = S; // scan.js가 이끄는 선과 틀을 찾을 때 쓴다
+    out.m = m;
     Object.assign(out, verticals(S, w, h));
     if (out.vert < 0.8) {
       out.roll = null;

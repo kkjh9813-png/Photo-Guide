@@ -37,8 +37,26 @@ jobs:
           test -f "$APP/brain.js" && test -d "$APP/Things.mlmodelc"
           mkdir Payload && cp -R "$APP" Payload/
           zip -qry PhotoGuide.ipa Payload
-      - uses: actions/upload-artifact@v4
+          ls -lh PhotoGuide.ipa
+          file "$APP/PhotoGuide"
+          for k in CFBundleIdentifier CFBundleDisplayName CFBundleVersion MinimumOSVersion DTSDKName NSCameraUsageDescription NSPhotoLibraryAddUsageDescription CFBundleIcons; do echo "$k = $(plutil -extract $k json -o - "$APP/Info.plist" 2>/dev/null || plutil -extract $k raw "$APP/Info.plist")"; done
+          ls "$APP"
+      - uses: actions/upload-artifact@v5
         with:
           name: PhotoGuide-ipa
           path: PhotoGuide.ipa
           retention-days: 30
+      - name: 가상 아이폰에서 켜 보기
+        run: |
+          set -o pipefail
+          xcodebuild -project PhotoGuide.xcodeproj -scheme PhotoGuide -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim \
+            CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep "error:" sim.log | sort -u; exit 1; }
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if x['name']=='iPhone 17']; print(d[-1]['udid'])")
+          xcrun simctl bootstatus "$ID" -b > /dev/null
+          xcrun simctl install "$ID" sim/Build/Products/Debug-iphonesimulator/PhotoGuide.app
+          xcrun simctl privacy "$ID" grant camera com.photoguide.camera || true
+          (sleep 150; xcrun simctl terminate "$ID" com.photoguide.camera) > /dev/null 2>&1 &
+          xcrun simctl launch --console-pty "$ID" com.photoguide.camera -selfcheck > check.log 2>&1 || true
+          grep -E "CHECK|오류|못함|Fatal|error|crash|constraint" check.log | head -150
+          grep -q "CHECK DONE 실패 0개" check.log

@@ -1,0 +1,127 @@
+#if DEBUG
+import UIKit
+
+/// 클라우드의 가상 아이폰에서만 도는 점검. 설치하는 앱(Release)에는 들어가지 않는다
+enum SelfCheck {
+    static var wanted: Bool { ProcessInfo.processInfo.arguments.contains("-selfcheck") }
+    private static var failed = 0
+
+    private static func log(_ ok: Bool, _ text: String) {
+        if !ok { failed += 1 }
+        print("CHECK", ok ? "OK  " : "FAIL", text)
+        fflush(stdout)
+    }
+
+    static func run(on screen: CameraController) {
+        log(screen.view.window != nil, "카메라 화면이 뜸 \(screen.view.bounds.size)")
+        sizes(screen.view, "카메라")
+        brain()
+        let album = album()
+        let guide = Guide()
+        guard let image = UIImage(named: "cafe-center") else { return finish() }
+        let page = AlbumController(album: album, guide: guide, outside: nil)
+        page.modalPresentationStyle = .fullScreen
+        screen.present(page, animated: false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+            sizes(page.view, "앨범")
+            log(texts(page.view).contains { $0.contains("좋아요") || $0.contains("맞아요") || $0.contains("눌러") }, "앨범 안내: \(texts(page.view))")
+            page.dismiss(animated: false)
+            album.removeAll()
+            log(album.shots.isEmpty, "사진 모두 삭제")
+            _ = image
+            finish()
+        }
+    }
+
+    private static func finish() {
+        print("CHECK DONE 실패 \(failed)개")
+        fflush(stdout)
+        exit(failed == 0 ? 0 : 1)
+    }
+
+    private static func brain() {
+        guard let brain = Brain() else { return log(false, "brain.js 열기") }
+        let eyes = Eyes()
+        for name in ["cafe-center", "cafe-diag", "person-full", "person-low", "city-thirds"] {
+            guard let image = UIImage(named: name), let buffer = Pixels.buffer(from: image, longest: 1200) else {
+                log(false, "그림 \(name)")
+                continue
+            }
+            let things = eyes.things(buffer), body = eyes.body(buffer), faces = eyes.faces(buffer, blink: true)
+            print("CHECK THINGS", name, things.prefix(3).map { $0.map { String(format: "%.3f", $0) }.joined(separator: " ") })
+            print("CHECK BODY", name, body == nil ? "없음" : body!.map { String(format: "%.2f,%.2f,%.1f", $0[0], $0[1], $0[2]) }.joined(separator: " "), "얼굴", faces.count)
+            guard let city = Pixels.small(buffer, area: Config.cityPixels), let land = Pixels.small(buffer, area: Config.landPixels),
+                  let sharp = Pixels.small(buffer, area: Config.checkPixels) else { return log(false, "화소 줄이기") }
+            print("CHECK PIXEL", name, city.width, city.height, "왼쪽 위", Array(land.data.prefix(4)), "오른쪽 아래", Array(land.data.suffix(4)))
+            brain.begin(view: "still", scene: "")
+            _ = brain.plan()
+            var look = Brain.Look()
+            look.poseDone = true
+            look.pose = body
+            look.things = things
+            look.city = [city.width, city.height]
+            look.land = [land.width, land.height]
+            let start = Date()
+            let advice = brain.step(look, city: city.data, land: land.data)
+            let ms = Int(Date().timeIntervalSince(start) * 1000)
+            log(advice != nil && !(advice!.draw.isEmpty), "\(name): \(advice?.scene ?? "-") / \(advice?.text ?? "-") / \(advice?.tip ?? "-") / 예시 \(advice?.example.key ?? "-") / \(ms)ms")
+            let notes = brain.check(sharp: sharp, small: land, faces: faces)
+            print("CHECK NOTES", name, notes.map(\.text))
+        }
+        brain.begin(view: "live", scene: "")
+        var live: Brain.Advice?
+        if let image = UIImage(named: "cafe-center"), let buffer = Pixels.buffer(from: image, longest: 1200) {
+            for i in 0..<20 {
+                guard let plan = brain.plan() else { return log(false, "plan") }
+                var look = Brain.Look()
+                look.now = Double(i) * 100
+                look.down = 70
+                look.roll = 0
+                look.poseDone = plan.pose
+                if plan.things { look.things = eyes.things(buffer) }
+                let city = plan.city ? Pixels.small(buffer, area: Config.cityPixels) : nil
+                let land = plan.land || plan.light ? Pixels.small(buffer, area: Config.landPixels) : nil
+                if let city { look.city = [city.width, city.height] }
+                if let land { look.land = [land.width, land.height] }
+                live = brain.step(look, city: city?.data, land: land?.data)
+            }
+        }
+        log(live?.settled == true, "실시간 안내: \(live?.scene ?? "-") / \(live?.text ?? "-") / \(live?.tip ?? "-")")
+        for key in ["person-thirds", "person-gaze", "person-dutch", "land-half", "free-center"] { log(UIImage(named: key) != nil, "예시 그림 \(key)") }
+    }
+
+    private static func album() -> AlbumStore {
+        let album = AlbumStore()
+        album.removeAll()
+        let data = UIImage(named: "cafe-center")?.jpegData(compressionQuality: 0.9) ?? Data()
+        log(album.add(data, scene: "cafe") && album.add(data, scene: "free"), "사진 보관")
+        log(AlbumStore().shots.count == 2 && AlbumStore().shots.last?.scene == "cafe", "다시 켜도 사진이 남음")
+        if let shot = album.shots.first { log(album.picture(shot, side: 160) != nil, "작은 사진 만들기") }
+        return album
+    }
+
+    private static func texts(_ view: UIView) -> [String] {
+        if view.isHidden || view.alpha == 0 { return [] }
+        let own = [(view as? UILabel)?.text].compactMap { $0 }.filter { !$0.isEmpty }
+        return own + view.subviews.flatMap(texts)
+    }
+
+    /// 화면 밖으로 나가거나 크기가 없는 버튼과 글자 찾기
+    private static func sizes(_ root: UIView, _ name: String) {
+        root.layoutIfNeeded()
+        func walk(_ view: UIView) {
+            if view.isHidden || view.alpha == 0 || view is UIScrollView { return }
+            if view is UIButton || view is UILabel || view is GuideView || view is PreviewView {
+                let box = view.convert(view.bounds, to: root)
+                let title = (view as? UILabel)?.text ?? view.accessibilityLabel ?? (view as? UIButton)?.title(for: .normal) ?? "\(type(of: view))"
+                let ok = box.width > 0 && box.height > 0 && root.bounds.insetBy(dx: -1, dy: -1).contains(box)
+                if !(view is UILabel && (view as! UILabel).text?.isEmpty != false) {
+                    log(ok, "\(name) \(title): x\(Int(box.minX)) y\(Int(box.minY)) \(Int(box.width))×\(Int(box.height))")
+                }
+            }
+            view.subviews.forEach(walk)
+        }
+        walk(root)
+    }
+}
+#endif

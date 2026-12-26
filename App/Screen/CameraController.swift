@@ -48,6 +48,13 @@ final class CameraController: UIViewController {
         camera.start(frames: guide, on: guide.queue)
     }
 
+    #if DEBUG
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if SelfCheck.wanted, presentedViewController == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { SelfCheck.run(on: self) } }
+    }
+    #endif
+
     // MARK: 배치
 
     private func build() {

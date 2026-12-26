@@ -29,12 +29,38 @@ enum SelfCheck {
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
             sizes(page.view, "앨범")
             log(texts(page.view).contains { $0.contains("좋아요") || $0.contains("맞아요") || $0.contains("눌러") }, "앨범 안내: \(texts(page.view))")
-            page.dismiss(animated: false)
-            turn(screen) {
-            album.removeAll()
-            log(album.shots.isEmpty, "사진 모두 삭제")
-            _ = image
-            finish()
+            saving(page, album) {
+                page.dismiss(animated: false)
+                turn(screen) {
+                    album.removeAll()
+                    log(album.shots.isEmpty, "사진 모두 삭제")
+                    _ = image
+                    finish()
+                }
+            }
+        }
+    }
+
+    /// 모두 저장한 뒤 안내가 돌아오고, 다른 사진이 열리고, 다시 저장할 때 물어보는지 본다
+    private static func saving(_ page: AlbumController, _ album: AlbumStore, then: @escaping () -> Void) {
+        func buttons(_ view: UIView) -> [UIButton] { (view as? UIButton).map { [$0] } ?? view.subviews.flatMap(buttons) }
+        func tool(_ title: String) -> UIButton? { buttons(page.view).first { $0.title(for: .normal) == title } }
+        func film() -> [UIButton] { buttons(page.view).filter { $0.accessibilityLabel == "사진" }.sorted { $0.frame.minX < $1.frame.minX } }
+        func after(_ seconds: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: run) }
+        let before = texts(page.view).first
+        tool("모두 저장")?.sendActions(for: .touchUpInside)
+        after(6) {
+            log(album.shots.count == 2 && album.shots.allSatisfy(\.saved), "사진 앱에 모두 저장")
+            log(before != nil && texts(page.view).first == before, "저장 알림 뒤 안내가 돌아옴: \(texts(page.view).first ?? "-")")
+            film().last?.sendActions(for: .touchUpInside)
+            after(1) {
+                log(film().count == 2 && film().last?.layer.borderWidth ?? 0 > 0, "모두 저장한 뒤 다른 사진 열기")
+                tool("저장")?.sendActions(for: .touchUpInside)
+                after(1.5) {
+                    let box = page.presentedViewController as? UIAlertController
+                    log(box?.title == "이미 저장한 사진이에요", "이미 저장한 사진은 물어봄")
+                    if let box { box.dismiss(animated: false, completion: then) } else { then() }
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ import UIKit
 final class MessageView: UIStackView {
     private let light = PillLabel(), main = PillLabel(), tip = PillLabel()
     private var holdUntil = Date.distantPast
+    private var latest: (text: String, detail: String, light: String, ok: Bool)? // 알림이 끝나면 되돌릴 안내
     var onChange: (() -> Void)? // 문구가 바뀌어 크기를 다시 재야 할 때
 
     init() {
@@ -26,6 +27,7 @@ final class MessageView: UIStackView {
 
     /// 계속 바뀌는 안내. 빛 안내가 있으면 도움말 대신 보여 준다
     func show(_ text: String, _ detail: String, light: String = "", ok: Bool = false) {
+        latest = (text, detail, light, ok)
         guard Date() >= holdUntil else { return }
         set(text, light.isEmpty ? detail : "", ok, light)
     }
@@ -36,7 +38,8 @@ final class MessageView: UIStackView {
         set(text, detail, false)
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             guard let self, Date() >= self.holdUntil, self.main.text == text else { return }
-            self.set("", "", false)
+            // 사진 보기에서는 안내가 한 번만 오므로 알림이 가린 안내를 다시 보여 준다
+            if let now = self.latest { self.show(now.text, now.detail, light: now.light, ok: now.ok) } else { self.set("", "", false) }
         }
     }
 

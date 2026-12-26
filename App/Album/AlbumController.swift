@@ -147,7 +147,7 @@ final class AlbumController: UIViewController {
     private func buildTools() {
         tools.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let many = outside == nil && album.shots.count > 1
-        if let shot { add("저장", main: true) { $0.save([shot]) } }
+        if let shot { add("저장", main: true) { shot.saved ? $0.saveAgain(shot) : $0.save([shot]) } }
         if many { add("모두 저장") { $0.save($0.album.shots.filter { !$0.saved }) } }
         add("Claude에 묻기", main: shot == nil) { $0.ask() }
         if shot != nil { add("삭제") { $0.confirm("이 사진을 지울까요?", "삭제") { $0.removeOne() } } }
@@ -168,18 +168,31 @@ final class AlbumController: UIViewController {
 
     // MARK: 저장, 공유, 삭제
 
+    private var saving = false // 빠르게 두 번 눌러 겹쳐 저장하지 않게 한다
     private func save(_ list: [AlbumStore.Shot]) {
+        guard !saving else { return }
         guard !list.isEmpty else { return message.brief("이미 모두 저장했어요") }
+        saving = true
         album.save(list) { [weak self] ok in
             guard let self else { return }
+            self.saving = false
             if ok {
                 if let id = self.shot?.id { self.shot = self.album.shots.first { $0.id == id } }
+                self.buildFilm() // 저장하면 파일 이름이 바뀌므로 사진 줄도 새로 만든다
                 self.buildTools()
                 self.message.brief("사진 앱에 \(list.count)장 저장했어요")
             } else {
                 self.message.brief("저장하지 못했어요", "설정 > 앱 > Photo Guide > 사진에서 '사진 추가만'을 허용해주세요", seconds: 4)
             }
         }
+    }
+
+    /// 이미 저장한 사진은 물어보고 저장한다. 사진 앱에서 지운 뒤 다시 저장할 수도 있어 막지는 않는다
+    private func saveAgain(_ shot: AlbumStore.Shot) {
+        let box = UIAlertController(title: "이미 저장한 사진이에요", message: "사진 앱에 한 번 더 저장할까요?", preferredStyle: .alert)
+        box.addAction(UIAlertAction(title: "취소", style: .cancel))
+        box.addAction(UIAlertAction(title: "저장", style: .default) { [weak self] _ in self?.save([shot]) })
+        present(box, animated: true)
     }
 
     /// 공유 창에서 Claude 앱을 고르면 사진과 질문이 함께 간다. 촬영 시각과 기기 이름은 빼고 보낸다

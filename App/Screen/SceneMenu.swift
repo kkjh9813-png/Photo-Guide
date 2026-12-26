@@ -6,7 +6,7 @@ final class SceneMenu: UIButton {
     private var scenes: [Brain.Scene] = []
     private var scene = "", mode = "auto" // scene이 비어 있으면 자동 인식
 
-    private static let icons = ["person": "person.fill", "land": "mountain.2.fill", "city": "building.2.fill", "cafe": "cup.and.saucer.fill", "free": "camera.fill"]
+    private static let icons = ["person": "person.fill", "room": "sofa.fill", "land": "mountain.2.fill", "city": "building.2.fill", "cafe": "cup.and.saucer.fill", "free": "camera.fill"]
 
     init() {
         super.init(frame: .zero)

@@ -70,7 +70,7 @@ enum SelfCheck {
     private static func menus(_ root: UIView) {
         guard let button = root.subviews.compactMap({ $0 as? SceneMenu }).first else { return log(false, "장면 메뉴") }
         let groups = button.menu?.children.compactMap { $0 as? UIMenu } ?? []
-        log(groups.map(\.title) == ["인물", "풍경", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
+        log(groups.map(\.title) == ["인물", "실내", "풍경", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
         button.update(scene: "person", mode: "flow") // 가장 긴 이름
         root.setNeedsLayout()
         root.layoutIfNeeded()
@@ -172,6 +172,7 @@ enum SelfCheck {
             print("CHECK PHOTO", name, "물건", things.prefix(4).map { $0.map { String(format: "%.3f", $0) }.joined(separator: " ") })
             print("CHECK PHOTO", name, "관절", body?.map { String(format: "%.2f,%.2f,%.1f", $0[0], $0[1], $0[2]) }.joined(separator: " ") ?? "없음")
             print("CHECK PHOTO", name, "눈 윤곽", eyes.eyePoints(buffer))
+            print("CHECK PHOTO", name, "분류", eyes.place(buffer)?.sorted { $0.value > $1.value }.prefix(6).map { "\($0.key) \(String(format: "%.2f", $0.value))" } ?? ["못 씀"])
             print("CHECK PHOTO", name, "얼굴", faces.map { $0.map { String(format: "%.2f", $0) }.joined(separator: " ") })
             guard let small = Pixels.small(buffer, area: Config.landPixels), let sharp = Pixels.small(buffer, area: Config.checkPixels) else { continue }
             let notes = brain.check(sharp: sharp, small: small, faces: faces).map(\.key)
@@ -184,6 +185,7 @@ enum SelfCheck {
                 look.pose = body
                 look.faces = faces
                 look.things = things
+                look.place = eyes.place(buffer)
                 look.city = [city.width, city.height]
                 look.land = [small.width, small.height]
                 let advice = brain.step(look, city: city.data, land: small.data)

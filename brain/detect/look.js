@@ -6,6 +6,7 @@ import { MORE } from '../guide/coach.js';
 import * as cafeGuide from '../guide/cafe.js';
 import * as landGuide from '../guide/landscape.js';
 import * as cityGuide from '../guide/building.js';
+import * as roomGuide from '../guide/room.js';
 import * as freeGuide from '../guide/free.js';
 import { nextAuto } from '../guide/auto.js';
 import { ask } from '../guide/common.js';
@@ -160,11 +161,11 @@ function outdoors(f) {
       held.lean = f.lean;
     } else held.roll = held.lean = null;
   }
-  const guide = { free: freeGuide, city: cityGuide, land: landGuide }[S.scene],
+  const guide = { free: freeGuide, city: cityGuide, land: landGuide, room: roomGuide }[S.scene],
     mode = pickAuto(guide.autoList()),
     a = guide.advise(f, mode, S.marks[0], S.st, known());
   // 확대 구도 다음에 넓은 구도를 권할 때는 줌부터 되돌린다
-  if (S.hold && ['sky', 'ground'].includes(mode) && S.zoom > 1.5) ask(Object.assign(a, { raw: false, ok: false }), '1배로 되돌려 넓게 담아보세요', 1);
+  if (S.hold && ['sky', 'ground', 'corner', 'window', 'door'].includes(mode) && S.zoom > 1.5) ask(Object.assign(a, { raw: false, ok: false }), '1배로 되돌려 넓게 담아보세요', 1);
   return mode === S.mode ? a : { ...a, use: mode };
 }
 // got: { body, things, city, land } 가운데 이번에 살펴본 것
@@ -174,7 +175,7 @@ export function look(got, now) {
     if (got.land) lines(got.land);
     return cafe(got.things || []);
   }
-  const f = S.scene === 'city' ? got.city : got.land;
+  const f = S.scene === 'city' || S.scene === 'room' ? got.city : got.land;
   return f ? outdoors(lines(f)) : null;
 }
 onReset(forgetMotion);

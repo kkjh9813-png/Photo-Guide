@@ -2,9 +2,10 @@
 import { S, resetGuide } from '../state.js';
 import { forgetAuto } from '../guide/auto.js';
 import { SCENE_SWITCH_MS } from '../config.js';
-import { FOOD, INDOOR } from '../guide/cafe.js';
+import { FOOD, INDOOR, FURNITURE } from '../guide/cafe.js';
 import { measure } from '../guide/person.js';
 import { decide } from './decide.js';
+import { readPlace } from './place.js';
 let seen = {},
   tick = 0,
   turn = 0,
@@ -21,10 +22,14 @@ export const note = {
   things(D) {
     seen.cafe = 0;
     seen.indoor = D.some((d) => INDOOR.has(d.key));
+    seen.furniture = D.some((d) => FURNITURE.has(d.key) && d.score >= 0.4);
     for (const d of D) {
       if (FOOD.has(d.key) && d.score >= 0.4 && d.w * d.h > 0.008) seen.cafe += d.score;
       else if (d.key === 'dining table' && d.score >= 0.5) seen.cafe += 0.5;
     }
+  },
+  place(p) {
+    Object.assign(seen, readPlace(p));
   },
   out(c, l) {
     seen.vert = c.roll === null ? 0 : c.vert;

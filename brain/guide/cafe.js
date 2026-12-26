@@ -231,6 +231,8 @@ export const INDOOR = new Set([
   'refrigerator',
   'microwave',
 ]);
+// 크고 옮기기 어려운 살림. 사진 분류를 못 쓸 때 이것이 보이면 실내 장면으로 본다
+export const FURNITURE = new Set(['couch', 'bed', 'tv', 'refrigerator', 'microwave']);
 // 이 물건이 보이면 카페 장면으로 본다
 export const FOOD = new Set([
   'cup',

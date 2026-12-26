@@ -108,6 +108,19 @@ final class Eyes {
         return found.compactMap { $0 as? CIFaceFeature }.map { ($0.bounds, $0.leftEyeClosed && $0.rightEyeClosed) }
     }
 
+    /// 무엇을 찍은 화면인지 (방, 가구, 바깥 …). 실내와 건물을 가르는 데 쓴다. 못 쓰면 nil
+    func place(_ buffer: CVPixelBuffer) -> [String: Double]? {
+        let request = VNClassifyImageRequest()
+        Self.useCPU(request)
+        do {
+            try VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up, options: [:]).perform([request])
+        } catch {
+            return nil
+        }
+        guard let found = request.results, !found.isEmpty else { return nil }
+        return Dictionary(found.filter { $0.confidence > 0.05 }.map { ($0.identifier, Double($0.confidence)) }, uniquingKeysWith: max)
+    }
+
     /// 물건 [x, y, 너비, 높이, 점수, 번호]. 번호는 brain/detect/things.js의 NAMES 순서
     func things(_ buffer: CVPixelBuffer) -> [[Double]] {
         guard let model, let image = Pixels.square(buffer, side: 320),

@@ -161,7 +161,7 @@ globalThis.brain = {
   // 이번에 무엇을 살펴볼지
   plan() {
     if (S.view === 'still') {
-      asked = { pose: true, things: true, city: true, land: true, light: false, face: false };
+      asked = { pose: true, things: true, city: true, land: true, light: false, face: false, place: true };
       return JSON.stringify(asked);
     }
     const bright = ++turn % 3 === 0; // 빛은 세 번에 한 번만 본다
@@ -169,10 +169,11 @@ globalThis.brain = {
     asked = {
       pose: S.scene === 'person' || more === 'pose',
       things: S.scene === 'cafe' || more === 'things' || (S.mode === 'flow' && bright),
-      city: S.scene === 'city' || more === 'out',
+      city: S.scene === 'city' || S.scene === 'room' || more === 'out',
       land: ['cafe', 'land', 'free'].includes(S.scene) || more === 'out',
       light: bright,
       face: bright && S.scene === 'person',
+      place: more === 'out', // 실내인지 바깥인지
     };
     return JSON.stringify(asked);
   },
@@ -195,6 +196,7 @@ globalThis.brain = {
     if (land && asked.light && S.view === 'live')
       watchLight(S.mode === 'sil' ? null : liveNote(measureLight(land, q.land[0], q.land[1], q.faces || []), q.iso || 0, q.shutter || 0));
     if (land && asked.land) got.land = read(land, q.land[0], q.land[1], false);
+    if (q.place) note.place(q.place);
     if (got.city && got.land) note.out(got.city, got.land);
     if (S.view === 'still') {
       if (fresh) {

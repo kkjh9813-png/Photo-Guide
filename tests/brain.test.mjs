@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { decide } from '../brain/detect/decide.js';
+import { readPlace } from '../brain/detect/place.js';
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 (0, eval)(read('App/Resources/brain.js'));
 const B = globalThis.brain;
@@ -22,7 +24,7 @@ const sea = (w, h, at, deg = 0) => {
 const flat = (w, h) => new Uint8Array(w * h * 4).fill(120);
 // 무늬가 있는 그림. 누른 곳을 따라가려면 무늬가 필요하다
 const rough = (w, h) => new Uint8Array(w * h * 4).map((_, i) => ((Math.floor((i >> 2) / w / 7) * 37 + Math.floor(((i >> 2) % w) / 7) * 53) % 97) + 60);
-function run({ pose = null, things = [], city = flat(180, 240), land = flat(120, 160), scene = '', view = 'live', n = 25, before, down, roll, mode, faces, zoom = 1, low = 0.5, start = 1000, keep }) {
+function run({ pose = null, things = [], city = flat(180, 240), land = flat(120, 160), scene = '', view = 'live', n = 25, before, down, roll, mode, faces, zoom = 1, low = 0.5, start = 1000, keep, place }) {
   if (!keep) B.begin(view, scene);
   before?.();
   let out;
@@ -30,7 +32,7 @@ function run({ pose = null, things = [], city = flat(180, 240), land = flat(120,
     if (mode && i === n - 15) B.mode(mode);
     const p = JSON.parse(B.plan());
     const q = { now: start + i * 100, ar: 0.75, W: 402, H: 536, zoom, low, zooming: false, guide: true, poseDone: p.pose, down, roll, faces: p.face || (p.pose && !pose) ? faces : undefined,
-      pose: p.pose ? pose : undefined, things: p.things ? things : undefined, city: [180, 240], land: [120, 160] };
+      pose: p.pose ? pose : undefined, things: p.things ? things : undefined, city: [180, 240], land: [120, 160], place: p.place ? place : undefined };
     out = JSON.parse(B.step(JSON.stringify(q), p.city ? city : null, p.land ? land : null));
   }
   return out;
@@ -107,7 +109,7 @@ test('찍기 전에도 어두우면 알려 준다', () => assert.match(run({ lan
 test('밝으면 빛 안내가 없다', () => assert.equal(run({}).light, ''));
 test('예시 그림이 모두 있다', () => {
   const keys = [...read('brain/guide/examples.js').matchAll(/^  '([a-z]+-[a-z]+)':/gm)].map((m) => m[1]);
-  assert.equal(keys.length, 37);
+  assert.equal(keys.length, 44);
   for (const k of keys) assert.ok(fs.existsSync(new URL(`../App/Assets.xcassets/Examples/${k}.imageset/${k}.png`, import.meta.url)), k);
   assert.equal(run({ things: [cup(0.3, 0.05, 0.4, 0.4)] }).example.key, 'cafe-center');
   assert.equal(run({ pose: joints(0.3, 0.1, 0.8) }).example.key, 'person-full');
@@ -138,11 +140,11 @@ test('고칠 점이 없으면 조언이 돌아가며 바뀐다', () => {
   assert.equal(tips.size, 5);
 });
 test('조언의 첫 줄이 기본 도움말과 같다', () => {
-  const guides = ['person', 'cafe', 'landscape', 'building', 'free'].map((n) => read(`brain/guide/${n}.js`)).join();
+  const guides = ['person', 'cafe', 'landscape', 'building', 'room', 'free'].map((n) => read(`brain/guide/${n}.js`)).join();
   const snaps = ['gaze', 'frame', 'line', 'low', 'flow', 'sil', 'dutch', 'close', 'high', 'back']; // 스냅 구도는 첫 줄을 그대로 가져다 쓴다
   const body = read('brain/guide/coach.js').split('export const MORE')[1];
   const first = [...body.matchAll(/^  '([a-z-]+)': \[\n    '([^']+)'/gm)];
-  assert.equal(first.length, 37);
+  assert.equal(first.length, 44);
   for (const [, k, t] of first) if (!(k.startsWith('person-') && snaps.includes(k.split('-')[1]))) assert.ok(guides.includes(`'${t}'`), k + ': ' + t);
 });
 
@@ -213,7 +215,7 @@ const pick = (scene, mode, more) => {
 };
 test('메뉴의 모든 구도에 예시 그림과 조언이 있다', () => {
   const menu = JSON.parse(B.menu()), coach = read('brain/guide/coach.js'), ex = read('brain/guide/examples.js');
-  assert.deepEqual(menu.map((s) => s.name), ['인물', '풍경', '도시·건물', '카페', '일반']);
+  assert.deepEqual(menu.map((s) => s.name), ['인물', '실내', '풍경', '도시·건물', '카페', '일반']);
   for (const s of menu)
     for (const m of s.modes)
       if (m.key !== 'auto') for (const f of [coach, ex]) assert.ok(f.includes(`'${s.key}-${m.key}': [`), s.key + '-' + m.key);
@@ -307,4 +309,60 @@ test('확대한 다음 넓은 구도를 권할 때는 1배로 되돌린다', () 
   B.pick('', '');
   assert.equal(o.zoom, 1);
   assert.match(o.text, /1배로/);
+});
+
+// 실내
+const HOME = { structure: 0.85, furniture: 0.6, wood_processed: 0.5 },
+  STREET = { outdoor: 0.9, building: 0.8, structure: 0.8 };
+// 문틀처럼 곧은 세로선이 많은 그림. 선만 보면 건물로 보인다
+const bars = (w, h, deg = 0) => draw(w, h, (x, y) => (Math.floor((x - Math.tan((deg * Math.PI) / 180) * (0.5 - y) * (h / w)) * 8 + 40) % 2 ? 190 : 70));
+const wall = (deg = 0) => ({ city: bars(180, 240, deg), land: bars(120, 160, deg) });
+test('실제 사진에서 잰 값으로 실내와 바깥을 가른다', () => {
+  const list = JSON.parse(read('tests/places.json'));
+  assert.ok(list.filter((p) => p.in).length >= 18 && list.filter((p) => !p.in).length >= 40);
+  for (const p of list) {
+    const scene = decide({ ...p.lines, ...readPlace(p.place) }, '');
+    assert.equal(scene === 'room', p.in, p.name + ': ' + scene);
+  }
+});
+test('세로선이 많아도 방이면 실내, 거리면 건물로 본다', () => {
+  assert.equal(run({ ...wall(), place: HOME }).scene, 'room');
+  assert.equal(run({ ...wall(), place: STREET }).scene, 'city');
+  assert.equal(run({ ...wall(), place: HOME, view: 'still', n: 1 }).scene, 'room');
+});
+test('실내에서도 사람과 음식이 먼저다', () => {
+  assert.equal(run({ ...wall(), place: HOME, pose: joints(0.5, 0.1, 0.8) }).scene, 'person');
+  assert.equal(run({ ...wall(), place: HOME, things: [cup(0.3, 0.3, 0.4, 0.4)] }).scene, 'cafe');
+});
+test('사진 분류를 못 쓰면 가구를 보고 실내로 본다', () => {
+  assert.equal(run({ ...wall(), things: [[0.1, 0.4, 0.6, 0.4, 0.7, 23]] }).scene, 'room'); // 소파
+  assert.equal(run({ ...wall() }).scene, 'city');
+});
+test('실내는 폰을 세우고 기울기를 맞추게 한다', () => {
+  assert.match(pick('room', 'auto', { ...wall(), down: 30 }).text, /바닥이 많이.*세우세요/);
+  assert.match(pick('room', 'auto', { ...wall(), down: -30 }).text, /천장이 많이.*세우세요/);
+  assert.match(pick('room', 'auto', { ...wall(6), down: 0 }).text, /돌리세요/);
+  const o = pick('room', 'auto', { ...wall(), down: 0 });
+  assert.equal(o.ok, true);
+  assert.equal(o.example.key, 'room-center');
+});
+test('실내 구도는 줌이나 누를 곳을 알려 준다', () => {
+  assert.equal(pick('room', 'wide', wall()).zoom, 0.5);
+  assert.equal(pick('room', 'detail', wall()).zoom, 2);
+  for (const [m, t] of [['corner', /모서리/], ['window', /창문/], ['door', /문 너머/], ['thirds', /가구/]]) assert.match(pick('room', m, wall()).text, t);
+  const land = rough(120, 160), city = rough(180, 240);
+  const o = run({ land, city, before: () => (B.pick('room', 'corner'), B.tap(0.25, 0.5)) });
+  B.pick('', '');
+  assert.match(o.text, /왼쪽/); // 모서리가 왼쪽에 있으면 폰을 왼쪽으로 돌려 가운데에 둔다
+});
+test('실내도 찍을 때마다 다른 구도를 권한다', () => {
+  const seen = [run({ ...wall(), place: HOME }).example.key];
+  for (let i = 0; i < 5; i++) {
+    B.shot();
+    seen.push(run({ ...wall(), place: HOME, low: 1, zoom: 2, keep: true, start: 1e5 * (i + 1) }).example.key);
+    if (['room-corner', 'room-window', 'room-door'].includes(seen.at(-1))) run({ ...wall(), place: HOME, keep: true, start: 1e5 * (i + 1) + 5e3 });
+    B.tap(0.5, 0.5);
+    run({ ...wall(), place: HOME, zoom: 2, low: 1, keep: true, start: 1e5 * (i + 1) + 9e3 });
+  }
+  assert.ok(new Set(seen).size >= 5, seen.join());
 });

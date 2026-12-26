@@ -1,0 +1,101 @@
+import CoreImage
+import CoreML
+import CoreVideo
+import Vision
+
+/// 사람 관절과 물건 찾기. 모두 폰 안에서 처리한다
+final class Eyes {
+    // brain/detect/body.js와 순서가 같아야 한다
+    private static let joints: [VNHumanBodyPoseObservation.JointName] = [
+        .nose, .leftEye, .rightEye, .leftEar, .rightEar, .leftShoulder, .rightShoulder, .leftElbow, .rightElbow,
+        .leftWrist, .rightWrist, .leftHip, .rightHip, .leftKnee, .rightKnee, .leftAnkle, .rightAnkle, .neck,
+    ]
+    private let model: MLModel?
+
+    init() {
+        let setup = MLModelConfiguration()
+        setup.computeUnits = .all
+        if let url = Bundle.main.url(forResource: "Things", withExtension: "mlmodelc") {
+            model = try? MLModel(contentsOf: url, configuration: setup)
+        } else {
+            model = nil
+        }
+        if model == nil { print("물건 인식 모델을 열지 못함") }
+    }
+
+    /// 가장 크게 보이는 사람의 관절 [x, y, 확신]. 없으면 nil
+    func body(_ buffer: CVPixelBuffer) -> [[Double]]? {
+        let request = VNDetectHumanBodyPoseRequest()
+        do {
+            try VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up, options: [:]).perform([request])
+        } catch {
+            return nil
+        }
+        var best: (size: Double, points: [[Double]])?
+        for person in request.results ?? [] {
+            let points: [[Double]] = Self.joints.map { name in
+                guard let p = try? person.recognizedPoint(name), p.confidence > 0 else { return [0, 1, 0] }
+                return [Double(p.location.x), 1 - Double(p.location.y), Double(p.confidence)]
+            }
+            let seen = points.filter { $0[2] >= 0.3 }
+            guard seen.count >= 3 else { continue }
+            let xs = seen.map { $0[0] }, ys = seen.map { $0[1] }
+            let size = (xs.max()! - xs.min()!) + (ys.max()! - ys.min()!)
+            if size > (best?.size ?? 0) { best = (size, points) }
+        }
+        return best?.points
+    }
+
+    /// 얼굴 [x, y, 너비, 높이, 왼눈 벌어짐, 오른눈 벌어짐, 감음]. 설명은 brain/guide/light.js에 있다
+    /// 눈을 감았는지는 두 가지 방법으로 재고 둘이 같을 때만 믿는다
+    func faces(_ buffer: CVPixelBuffer, blink: Bool) -> [[Double]] {
+        let request = VNDetectFaceLandmarksRequest()
+        do {
+            try VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up, options: [:]).perform([request])
+        } catch {
+            return []
+        }
+        let found = request.results ?? []
+        guard !found.isEmpty else { return [] }
+        let width = Double(CVPixelBufferGetWidth(buffer)), height = Double(CVPixelBufferGetHeight(buffer))
+        let shut = blink ? closedEyes(buffer) : []
+        return found.map { face in
+            let box = face.boundingBox
+            let tall = Double(box.height) * height / max(1, Double(box.width) * width)
+            let middle = CGPoint(x: Double(box.midX) * width, y: Double(box.midY) * height)
+            let state = shut.first { $0.bounds.contains(middle) }.map { $0.closed ? 1.0 : 0.0 } ?? -1
+            return [Double(box.minX), 1 - Double(box.maxY), Double(box.width), Double(box.height),
+                    open(face.landmarks?.leftEye, tall), open(face.landmarks?.rightEye, tall), state]
+        }
+    }
+
+    /// 눈의 높이 ÷ 너비
+    private func open(_ eye: VNFaceLandmarkRegion2D?, _ tall: Double) -> Double {
+        guard let points = eye?.normalizedPoints, points.count >= 4 else { return -1 }
+        let xs = points.map { Double($0.x) }, ys = points.map { Double($0.y) }
+        let wide = xs.max()! - xs.min()!
+        return wide > 0.01 ? (ys.max()! - ys.min()!) * tall / wide : -1
+    }
+
+    private lazy var detector = CIDetector(ofType: CIDetectorTypeFace, context: nil,
+                                           options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
+    private func closedEyes(_ buffer: CVPixelBuffer) -> [(bounds: CGRect, closed: Bool)] {
+        let found = detector?.features(in: CIImage(cvPixelBuffer: buffer), options: [CIDetectorEyeBlink: true]) ?? []
+        return found.compactMap { $0 as? CIFaceFeature }.map { ($0.bounds, $0.leftEyeClosed && $0.rightEyeClosed) }
+    }
+
+    /// 물건 [x, y, 너비, 높이, 점수, 번호]. 번호는 brain/detect/things.js의 NAMES 순서
+    func things(_ buffer: CVPixelBuffer) -> [[Double]] {
+        guard let model, let image = Pixels.square(buffer, side: 320),
+              let input = try? MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: image)]),
+              let found = try? model.prediction(from: input).featureValue(for: "found")?.multiArrayValue
+        else { return [] }
+        var out: [[Double]] = []
+        for row in 0..<found.shape[0].intValue {
+            let score = found[[NSNumber(value: row), 4]].doubleValue
+            if score < 0.25 { break } // 점수가 높은 순서로 온다
+            out.append((0..<6).map { found[[NSNumber(value: row), NSNumber(value: $0)]].doubleValue })
+        }
+        return out
+    }
+}

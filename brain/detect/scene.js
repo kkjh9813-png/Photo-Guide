@@ -1,0 +1,77 @@
+// 장면 자동 인식: 사람, 물건, 바깥 풍경을 번갈아 살펴보고 장면을 바꾼다
+import { S, resetGuide } from '../state.js';
+import { SCENE_SWITCH_MS } from '../config.js';
+import { FOOD, INDOOR } from '../guide/cafe.js';
+import { measure } from '../guide/person.js';
+import { decide } from './decide.js';
+let seen = {},
+  tick = 0,
+  turn = 0,
+  want = '',
+  wantAt = 0;
+const SEES = { pose: 'person', things: 'cafe', out: 'hor' },
+  PROBES = Object.keys(SEES),
+  HOME = { person: 'pose', cafe: 'things' };
+export const note = {
+  pose(l) {
+    const m = measure(l, S.ar);
+    seen.person = m ? m.h : 0;
+  },
+  things(D) {
+    seen.cafe = 0;
+    seen.indoor = D.some((d) => INDOOR.has(d.key));
+    for (const d of D) {
+      if (FOOD.has(d.key) && d.score >= 0.4 && d.w * d.h > 0.008) seen.cafe += d.score;
+      else if (d.key === 'dining table' && d.score >= 0.5) seen.cafe += 0.5;
+    }
+  },
+  out(c, l) {
+    seen.vert = c.roll === null ? 0 : c.vert;
+    seen.loose = c.vert;
+    seen.top = !!c.top;
+    seen.hor = l.horizon?.sure || 0;
+  },
+};
+export function forget() {
+  seen = {};
+  want = '';
+  S.settled = false;
+}
+// 이번에 추가로 살펴볼 것 (pose, things, out 가운데 하나 또는 없음)
+export function nextProbe() {
+  const calm = S.scene === 'person' ? seen.person : S.scene === 'cafe' ? seen.cafe : S.scene !== 'free',
+    every = !S.settled ? 1 : calm ? 3 : 2;
+  if (++tick % every) return null;
+  const L = PROBES.filter((k) => k !== HOME[S.scene]);
+  return L[turn++ % L.length];
+}
+function change(s) {
+  if (s === S.scene) return;
+  S.scene = s;
+  S.mode = 'auto';
+  resetGuide();
+}
+export function choose(now) {
+  if (!S.settled) {
+    if (PROBES.some((k) => seen[SEES[k]] === undefined)) return;
+    S.settled = true;
+    change(decide(seen, S.scene));
+    return;
+  }
+  if (S.marks.length || S.taps.length) return; // 직접 누른 곳이 있으면 장면을 바꾸지 않는다
+  const s = decide(seen, S.scene);
+  if (s === S.scene) {
+    want = '';
+    return;
+  }
+  if (s !== want) {
+    want = s;
+    wantAt = now;
+    return;
+  }
+  if (now - wantAt > SCENE_SWITCH_MS) {
+    want = '';
+    change(s);
+  }
+}
+export const guess = () => decide(seen, '');

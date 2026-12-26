@@ -1,0 +1,104 @@
+import Foundation
+import JavaScriptCore
+
+/// 구도 판단. 실제 규칙은 brain 폴더의 자바스크립트에 있고 여기서는 묻고 답만 받는다.
+/// 한 스레드에서만 쓴다 (Guide가 지킨다)
+final class Brain {
+    struct Plan: Decodable {
+        let pose: Bool, things: Bool, city: Bool, land: Bool, light: Bool, face: Bool
+    }
+    struct Shape: Decodable { // brain/draw.js 맨 위에 설명이 있다
+        let d: [Double]?, w: Double?, a: Double?, f: String?, dash: [Double]?
+        let t: String?, x: Double?, y: Double?, s: Double?, left: Int?
+        let c: String
+    }
+    struct Mode: Decodable, Equatable {
+        let key: String, name: String, on: Bool
+    }
+    struct Example: Decodable, Equatable {
+        let key: String, title: String, text: String
+    }
+    struct Note: Decodable { // 찍은 사진에서 찾은 문제
+        let key: String, text: String, tip: String
+    }
+    struct Advice: Decodable {
+        let draw: [Shape]
+        let text: String, tip: String, scene: String, light: String
+        let ok: Bool, settled: Bool, marked: Bool
+        let zoom: Double
+        let modes: [Mode]
+        let example: Example
+    }
+    struct Look: Encodable {
+        var now = 0.0, ar = 0.75, W = 300.0, H = 400.0, zoom = 1.0
+        var zooming = false, guide = true, poseDone = false
+        var pose: [[Double]]?
+        var things: [[Double]]?
+        var city: [Int]?
+        var land: [Int]?
+        var faces: [[Double]]?
+        var iso = 0.0, shutter = 0.0
+        var down: Double? // 폰이 아래를 보는 각도 (0 정면, 90 바로 아래)
+        var roll: Double? // 폰이 시계 방향으로 기운 각도
+    }
+    private struct Check: Encodable {
+        let sharp: [Int], small: [Int], faces: [[Double]]
+    }
+
+    private let context: JSContext
+    private let brain: JSValue
+
+    init?() {
+        guard let context = JSContext(),
+              let url = Bundle.main.url(forResource: "brain", withExtension: "js"),
+              let code = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        context.exceptionHandler = { _, error in print("brain.js 오류:", error?.toString() ?? "") }
+        context.evaluateScript(code, withSourceURL: url)
+        guard let brain = context.objectForKeyedSubscript("brain"), brain.isObject else { return nil }
+        self.context = context
+        self.brain = brain
+    }
+
+    func begin(view: String, scene: String) { _ = brain.invokeMethod("begin", withArguments: [view, scene]) }
+    func tap(_ x: Double, _ y: Double) { _ = brain.invokeMethod("tap", withArguments: [x, y]) }
+    func wipe() { _ = brain.invokeMethod("wipe", withArguments: []) }
+    func mode(_ key: String) { _ = brain.invokeMethod("mode", withArguments: [key]) }
+    func zoomed(_ k: Double) { _ = brain.invokeMethod("zoomed", withArguments: [k]) }
+    func turned() { _ = brain.invokeMethod("turned", withArguments: []) }
+
+    func plan() -> Plan? { read(brain.invokeMethod("plan", withArguments: [])) }
+
+    func step(_ look: Look, city: [UInt8]?, land: [UInt8]?) -> Advice? {
+        guard let json = try? JSONEncoder().encode(look), let text = String(data: json, encoding: .utf8) else { return nil }
+        return read(brain.invokeMethod("step", withArguments: [text, bytes(city), bytes(land)]))
+    }
+
+    typealias Picture = (data: [UInt8], width: Int, height: Int)
+    func check(sharp: Picture, small: Picture, faces: [[Double]]) -> [Note] {
+        let ask = Check(sharp: [sharp.width, sharp.height], small: [small.width, small.height], faces: faces)
+        guard let json = try? JSONEncoder().encode(ask), let text = String(data: json, encoding: .utf8) else { return [] }
+        return read(brain.invokeMethod("check", withArguments: [text, bytes(sharp.data), bytes(small.data)])) ?? []
+    }
+
+    private func read<T: Decodable>(_ value: JSValue?) -> T? {
+        guard let value, value.isString, let data = value.toString()?.data(using: .utf8) else { return nil }
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            print("brain.js 답을 읽지 못함:", error)
+            return nil
+        }
+    }
+
+    /// 화소를 자바스크립트의 Uint8Array로
+    private func bytes(_ data: [UInt8]?) -> Any {
+        guard let data, !data.isEmpty else { return NSNull() }
+        let copy = UnsafeMutableRawPointer.allocate(byteCount: data.count, alignment: 16)
+        data.withUnsafeBytes { copy.copyMemory(from: $0.baseAddress!, byteCount: data.count) }
+        let free: JSTypedArrayBytesDeallocator = { pointer, _ in pointer?.deallocate() }
+        guard let array = JSObjectMakeTypedArrayWithBytesNoCopy(
+            context.jsGlobalContextRef, kJSTypedArrayTypeUint8Array, copy, data.count, free, nil, nil),
+            let value = JSValue(jsValueRef: array, in: context) else { return NSNull() }
+        return value
+    }
+}

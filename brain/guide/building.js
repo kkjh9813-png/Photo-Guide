@@ -1,0 +1,60 @@
+// 건물: 세로선 기울기 → 꼭대기 여백 → 좌우 위치
+import { side, turn, move, phone, done } from './common.js';
+export const modes = {
+  auto: { name: '자동' },
+  center: { name: '건물 중앙' },
+  thirds: { name: '건물 삼분할' },
+  alley: { name: '골목' },
+};
+export function advise(f, mode, tap, st) {
+  const s = st.ok ? 1.6 : 1,
+    t = f.top,
+    o = { ok: false, tip: '', boxes: [], pairs: [], lines: [], zoom: null };
+  const leanTip =
+    Math.abs(f.lean) > 18 ? '올려다봐서 건물이 위로 모여 보여요. 폰을 세우고 뒤로 물러나면 반듯해져요' : '';
+  if (f.roll !== null) {
+    o.lines.push({ roll: f.roll });
+    if (Math.abs(f.roll) > 2 * s) {
+      turn(o, f.roll);
+      o.tip = '건물이 기울어 보여요';
+      if (t && !tap && mode !== 'alley') o.boxes.push(t);
+      return o;
+    }
+  }
+  if (mode === 'alley') {
+    if (!tap)
+      return {
+        ...o,
+        raw: true,
+        text: '골목 끝을 화면에서 톡 눌러주세요',
+        tip: '길이 모이는 곳이 사진의 중심이 돼요',
+      };
+    const p = { a: tap, t: { x: 0.5, y: 0.45 } };
+    o.pairs.push(p);
+    o.tip = leanTip || '폰을 가슴 높이로 들면 길이 더 깊어 보여요';
+    return move(o, p.t.x - p.a.x, p.t.y - p.a.y, 0.05 * s, 0.08 * s) ? o : done(o);
+  }
+  if (!tap && !t)
+    return {
+      ...o,
+      raw: true,
+      text: '주인공을 화면에서 톡 눌러주세요',
+      tip: leanTip || '하늘이 함께 보이면 가장 높은 건물을 알아서 찾아요',
+    };
+  const wide = t && !tap && t.right - t.left > 0.45,
+    mid = mode === 'center' || (mode === 'auto' && wide);
+  if (!tap) o.boxes.push(t);
+  const a = tap ? { x: tap.x, y: tap.y } : { x: t.cx, y: t.top },
+    ty = tap ? a.y : Math.max(0.08, Math.min(0.3, a.y));
+  o.pairs.push({ a, t: { x: mid ? 0.5 : side(st, a.x), y: ty } });
+  o.tip = leanTip || (mid ? '좌우 대칭을 맞추면 건물이 웅장해 보여요' : '반대쪽에 거리나 하늘을 남겨보세요');
+  if (!tap && t.top < 0.03) {
+    phone(o, 0, 0.12 - t.top, '건물 꼭대기가 잘리지 않게 폰을 위로');
+    return o;
+  }
+  if (!tap && t.top > 0.3 + 0.04 * s) {
+    phone(o, 0, 0.25 - t.top, '하늘이 넓어요. 폰을 살짝 아래로');
+    return o;
+  }
+  return move(o, o.pairs[0].t.x - a.x, 0, 0.055 * s, 1) ? o : done(o);
+}

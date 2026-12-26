@@ -1,0 +1,180 @@
+import AVFoundation
+import CoreMotion
+import UIKit
+
+/// 카메라 화면이나 사진 한 장을 살펴 안내를 만든다. 일은 모두 queue에서 하고 결과만 메인으로 보낸다
+final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+    let queue = DispatchQueue(label: "photoguide.guide", qos: .userInitiated)
+    var onLive: ((Brain.Advice) -> Void)?
+    var onStill: ((Brain.Advice) -> Void)?
+    var onShotChecked: (([Brain.Note]) -> Void)?  // 방금 찍은 사진
+    var onStillChecked: (([Brain.Note]) -> Void)? // 앨범에서 보고 있는 사진
+    var light: (() -> (iso: Double, shutter: Double))?
+
+    // 아래 값은 queue 안에서만 읽고 쓴다
+    private var brain: Brain?
+    private var eyes: Eyes?
+    private var look = Brain.Look()
+    private var still: CVPixelBuffer?
+    private var live = true
+    private var last: CFTimeInterval = 0
+    private let motion = CMMotionManager()
+    /// 앞 카메라는 반대쪽을 보므로 각도를 뒤집는다
+    var facingFront: (() -> Bool)?
+
+    override init() {
+        super.init()
+        motion.deviceMotionUpdateInterval = 0.1
+        queue.async {
+            self.brain = Brain()
+            self.eyes = Eyes()
+            if self.brain == nil { print("brain.js를 열지 못함") }
+        }
+    }
+
+    // MARK: 화면에서 부르는 것
+
+    func setSize(_ size: CGSize) {
+        queue.async {
+            guard size.width > 0, size.height > 0 else { return }
+            let before = self.look.W > self.look.H
+            self.look.W = Double(size.width)
+            self.look.H = Double(size.height)
+            if self.live, before != (self.look.W > self.look.H) { self.brain?.turned() }
+        }
+    }
+
+    func setZoom(_ zoom: CGFloat, moving: Bool) {
+        queue.async {
+            let next = Double(zoom), k = next / self.look.zoom
+            self.look.zooming = moving
+            guard abs(k - 1) > 0.001 else { return }
+            self.look.zoom = next
+            self.brain?.zoomed(k)
+        }
+    }
+
+    func setOn(_ on: Bool) { queue.async { self.look.guide = on } }
+    func tap(_ p: CGPoint) { act { $0.tap(Double(p.x), Double(p.y)) } }
+    func wipe() { act { $0.wipe() } }
+    func mode(_ key: String) { act { $0.mode(key) } }
+
+    private func act(_ body: @escaping (Brain) -> Void) {
+        queue.async {
+            guard let brain = self.brain else { return }
+            body(brain)
+            if !self.live { self.studyStill() }
+        }
+    }
+
+    /// 카메라를 쓰는 동안에만 기울기를 잰다. 위치나 걸음 수는 읽지 않는다
+    func watchTilt(_ on: Bool) {
+        guard motion.isDeviceMotionAvailable else { return }
+        if on { motion.startDeviceMotionUpdates() } else { motion.stopDeviceMotionUpdates() }
+    }
+    private func tilt() -> Double? {
+        guard let gravity = motion.deviceMotion?.gravity else { return nil }
+        let toward = facingFront?() == true ? gravity.z : -gravity.z
+        return asin(min(1, max(-1, toward))) * 180 / .pi
+    }
+
+    /// 똑바로 든 상태에서 시계 방향으로 기운 각도. 가로로 들었으면 가로를 기준으로 잰다
+    private func roll() -> Double? {
+        guard let gravity = motion.deviceMotion?.gravity, abs(gravity.z) < 0.8 else { return nil }
+        let angle = atan2(gravity.x, -gravity.y) * 180 / .pi
+        return angle - (angle / 90).rounded() * 90
+    }
+
+    func beginLive(size: CGSize) {
+        queue.async {
+            self.still = nil
+            self.live = true
+            self.look.W = Double(size.width)
+            self.look.H = Double(size.height)
+            self.brain?.begin(view: "live", scene: "")
+        }
+    }
+
+    func beginStill(_ image: UIImage, scene: String, size: CGSize) {
+        queue.async {
+            self.live = false
+            self.still = Pixels.buffer(from: image)
+            self.look.W = Double(size.width)
+            self.look.H = Double(size.height)
+            self.brain?.begin(view: "still", scene: scene)
+            self.studyStill()
+            let notes = self.still.map { self.notes($0) } ?? []
+            DispatchQueue.main.async { self.onStillChecked?(notes) }
+        }
+    }
+
+    /// 찍은 사진의 빛, 흔들림, 눈 감음을 확인한다. 연달아 찍으면 마지막 것만 본다
+    func checkShot(_ data: Data, number: Int) {
+        latest = number
+        queue.async {
+            guard DispatchQueue.main.sync(execute: { self.latest == number }), let image = UIImage(data: data),
+                  let buffer = Pixels.buffer(from: image) else { return }
+            let notes = self.notes(buffer)
+            DispatchQueue.main.async { if self.latest == number { self.onShotChecked?(notes) } }
+        }
+    }
+    private var latest = 0 // 메인에서만 쓴다
+
+    private func notes(_ buffer: CVPixelBuffer) -> [Brain.Note] {
+        guard let brain, let eyes, let sharp = Pixels.small(buffer, area: Config.checkPixels),
+              let small = Pixels.small(buffer, area: Config.landPixels) else { return [] }
+        return brain.check(sharp: sharp, small: small, faces: eyes.faces(buffer, blink: true))
+    }
+
+    // MARK: 살펴보기
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        let now = CACurrentMediaTime()
+        guard live, now - last >= Config.loopSeconds, let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        // 폰을 돌리는 중이라 화면과 영상의 방향이 다르면 건너뛴다
+        guard (CVPixelBufferGetWidth(buffer) > CVPixelBufferGetHeight(buffer)) == (look.W > look.H) else { return }
+        last = now
+        if let advice = study(buffer, now) { DispatchQueue.main.async { self.onLive?(advice) } }
+    }
+
+    private func studyStill() {
+        guard let still else { return }
+        var now = look
+        now.zoom = 1
+        now.zooming = false
+        now.guide = true
+        let kept = look
+        look = now
+        let advice = study(still, CACurrentMediaTime())
+        look = kept
+        if let advice { DispatchQueue.main.async { self.onStill?(advice) } }
+    }
+
+    private func study(_ buffer: CVPixelBuffer, _ now: CFTimeInterval) -> Brain.Advice? {
+        guard let brain, let eyes else { return nil }
+        var q = look
+        q.now = now * 1000
+        q.ar = Double(CVPixelBufferGetWidth(buffer)) / Double(CVPixelBufferGetHeight(buffer))
+        guard q.guide else { return brain.step(q, city: nil, land: nil) }
+        guard let plan = brain.plan() else { return nil }
+        if live {
+            q.down = tilt()
+            q.roll = roll()
+        }
+        if plan.pose {
+            q.poseDone = true
+            q.pose = eyes.body(buffer)
+        }
+        if plan.things { q.things = eyes.things(buffer) }
+        if plan.face { q.faces = eyes.faces(buffer, blink: false) }
+        if plan.light, let now = light?() {
+            q.iso = now.iso
+            q.shutter = now.shutter
+        }
+        let city = plan.city ? Pixels.small(buffer, area: Config.cityPixels) : nil
+        let land = plan.land || plan.light ? Pixels.small(buffer, area: Config.landPixels) : nil
+        if let city { q.city = [city.width, city.height] }
+        if let land { q.land = [land.width, land.height] }
+        return brain.step(q, city: city?.data, land: land?.data)
+    }
+}

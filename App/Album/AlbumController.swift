@@ -1,0 +1,222 @@
+import UIKit
+
+/// 찍은 사진 보기, 저장, 삭제, 구도 살펴보기
+final class AlbumController: UIViewController {
+    var onClose: (() -> Void)?
+    private let album: AlbumStore
+    private let guide: Guide
+    private let outside: UIImage? // 사진 앱에서 고른 사진. 이 앱에 보관하지 않는다
+    private var shot: AlbumStore.Shot?
+    private var found = ""  // 빛, 흔들림, 눈 감음 확인 결과
+    private var advice: Brain.Advice?
+
+    private let picture = UIImageView()
+    private let drawing = GuideView()
+    private let message = MessageView()
+    private let film = UIScrollView()
+    private let tools = UIStackView()
+    private let back = UIButton.round("chevron.left", "카메라로 돌아가기", size: 40)
+
+    init(album: AlbumStore, guide: Guide, outside: UIImage?) {
+        self.album = album
+        self.guide = guide
+        self.outside = outside
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        overrideUserInterfaceStyle = .dark
+        picture.isUserInteractionEnabled = true
+        picture.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+        film.showsHorizontalScrollIndicator = false
+        tools.distribution = .fillProportionally
+        tools.spacing = 8
+        for item in [picture, drawing, message, film, tools, back] as [UIView] { view.addSubview(item) }
+        back.addAction(UIAction { [weak self] _ in self?.close() }, for: .touchUpInside)
+        guide.onStill = { [weak self] advice in
+            self?.advice = advice
+            self?.refresh()
+        }
+        guide.onStillChecked = { [weak self] notes in
+            self?.found = notes.map(\.text).joined(separator: "\n")
+            self?.refresh()
+        }
+        if let outside { open(outside, scene: "") } else if let first = album.shots.first { open(first) }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let safe = view.safeAreaInsets, size = view.bounds.size
+        let left = safe.left + 12, width = size.width - safe.left - safe.right - 24
+        back.center = CGPoint(x: left + 20, y: safe.top + 28)
+        let bottom = size.height - max(safe.bottom, 12)
+        tools.frame = CGRect(x: left, y: bottom - 44, width: width, height: 44)
+        let strip: CGFloat = outside == nil ? 60 : 0
+        film.frame = CGRect(x: 0, y: tools.frame.minY - 8 - strip, width: size.width, height: strip)
+        let wide = size.width > size.height
+        let room = CGRect(x: wide ? left + 52 : 0, y: wide ? safe.top + 8 : safe.top + 56,
+                          width: wide ? width - 104 : size.width, height: 0)
+        let height = film.frame.minY - 8 - room.minY
+        let photo = picture.image?.size ?? CGSize(width: 3, height: 4)
+        let k = min(room.width / photo.width, height / photo.height)
+        let fit = CGSize(width: photo.width * k, height: photo.height * k)
+        let next = CGRect(x: room.midX - fit.width / 2, y: room.minY + (height - fit.height) / 2, width: fit.width, height: fit.height)
+        if next.size != picture.frame.size {
+            drawing.shapes = []
+            pending = true
+        }
+        picture.frame = next
+        drawing.frame = next
+        let text = message.systemLayoutSizeFitting(CGSize(width: next.width - 24, height: 0),
+                                                   withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
+        message.frame = CGRect(x: next.minX + 12, y: next.maxY - 12 - text.height, width: next.width - 24, height: text.height)
+        if pending, let image = picture.image, fit.width > 0 {
+            pending = false
+            guide.beginStill(image, scene: shot?.scene ?? "", size: fit)
+        }
+    }
+    private var pending = false
+
+    private func refresh() {
+        guard let advice else { return }
+        drawing.shapes = advice.draw
+        message.show(advice.text, advice.tip, light: found, ok: advice.ok)
+        view.setNeedsLayout()
+    }
+
+    // MARK: 사진 열기
+
+    private func open(_ next: AlbumStore.Shot) {
+        guard let image = album.picture(next, side: 1600) else {
+            message.brief("이 사진은 열 수 없어요")
+            return
+        }
+        shot = next
+        open(image, scene: next.scene)
+    }
+
+    private func open(_ image: UIImage, scene: String) {
+        picture.image = image
+        found = ""
+        advice = nil
+        drawing.shapes = []
+        message.show("사진 살펴보는 중", "")
+        pending = true
+        buildFilm()
+        buildTools()
+        view.setNeedsLayout()
+    }
+
+    @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        let point = gesture.location(in: picture), size = picture.bounds.size
+        guard size.width > 0, size.height > 0 else { return }
+        guide.tap(CGPoint(x: point.x / size.width, y: point.y / size.height))
+    }
+
+    private var thumbs: [Int: UIImage] = [:]
+    private func buildFilm() {
+        guard outside == nil else { return }
+        film.subviews.forEach { $0.removeFromSuperview() }
+        var x: CGFloat = 12
+        for item in album.shots {
+            let button = UIButton(type: .custom)
+            button.frame = CGRect(x: x, y: 2, width: 56, height: 56)
+            if thumbs[item.id] == nil { thumbs[item.id] = album.picture(item, side: 170) }
+            button.setImage(thumbs[item.id], for: .normal)
+            button.imageView?.contentMode = .scaleAspectFill
+            button.layer.cornerRadius = 6
+            button.clipsToBounds = true
+            button.layer.borderWidth = item.id == shot?.id ? 2.5 : 0
+            button.layer.borderColor = UIColor.guideYellow.cgColor
+            button.accessibilityLabel = "사진"
+            button.addAction(UIAction { [weak self] _ in
+                if self?.shot?.id != item.id { self?.open(item) }
+            }, for: .touchUpInside)
+            film.addSubview(button)
+            x += 62
+        }
+        film.contentSize = CGSize(width: x + 6, height: 60)
+    }
+
+    private func buildTools() {
+        tools.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let many = outside == nil && album.shots.count > 1
+        if let shot { add("저장", main: true) { $0.save([shot]) } }
+        if many { add("모두 저장") { $0.save($0.album.shots.filter { !$0.saved }) } }
+        add("Claude에 묻기", main: shot == nil) { $0.ask() }
+        if shot != nil { add("삭제") { $0.confirm("이 사진을 지울까요?", "삭제") { $0.removeOne() } } }
+        if many { add("모두 삭제") { $0.confirm("앱에 있는 사진을 모두 지울까요?", "모두 삭제") { $0.removeEvery() } } }
+    }
+
+    private func add(_ title: String, main: Bool = false, _ run: @escaping (AlbumController) -> Void) {
+        let button = UIButton(type: .custom)
+        button.setTitle(title, for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
+        button.setTitleColor(main ? .black : .white, for: .normal)
+        button.backgroundColor = main ? .guideYellow : UIColor(white: 0.17, alpha: 1)
+        button.layer.cornerRadius = 12
+        button.addAction(UIAction { [weak self] _ in if let self { run(self) } }, for: .touchUpInside)
+        tools.addArrangedSubview(button)
+    }
+
+    // MARK: 저장, 공유, 삭제
+
+    private func save(_ list: [AlbumStore.Shot]) {
+        guard !list.isEmpty else { return message.brief("이미 모두 저장했어요") }
+        album.save(list) { [weak self] ok in
+            guard let self else { return }
+            if ok {
+                if let id = self.shot?.id { self.shot = self.album.shots.first { $0.id == id } }
+                self.buildTools()
+                self.message.brief("사진 앱에 \(list.count)장 저장했어요")
+            } else {
+                self.message.brief("저장하지 못했어요", "설정 > 앱 > Photo Guide > 사진에서 '사진 추가만'을 허용해주세요", seconds: 4)
+            }
+        }
+    }
+
+    /// 공유 창에서 Claude 앱을 고르면 사진과 질문이 함께 간다. 촬영 시각과 기기 이름은 빼고 보낸다
+    private func ask() {
+        let what = ["person": "인물 사진", "cafe": "카페의 음료와 디저트 사진", "land": "풍경 사진", "city": "건물과 도시 사진"][shot?.scene ?? ""] ?? "제가 찍은 사진"
+        let text = what + "이에요. 폰으로 다시 찍는다면 무엇을 바꾸면 좋을지, 지금 바로 할 수 있는 행동 3가지를 효과가 큰 순서로 짧게 알려주세요. 서는 위치, 폰 높이와 각도, 빛, 배경 정리를 봐주세요."
+        guard let image = picture.image else { return }
+        let clean = UIGraphicsImageRenderer(size: image.size, format: .init(for: UITraitCollection(displayScale: 1)))
+            .jpegData(withCompressionQuality: 0.9) { _ in image.draw(at: .zero) }
+        let file = FileManager.default.temporaryDirectory.appending(path: "photo-guide.jpg")
+        do { try clean.write(to: file, options: .atomic) } catch { return message.brief("공유할 사진을 만들지 못했어요") }
+        UIPasteboard.general.string = text
+        let sheet = UIActivityViewController(activityItems: [file, text], applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: file) }
+        present(sheet, animated: true)
+    }
+
+    private func confirm(_ question: String, _ action: String, _ run: @escaping (AlbumController) -> Void) {
+        let box = UIAlertController(title: question, message: "사진 앱에 저장하지 않은 사진은 되돌릴 수 없어요", preferredStyle: .alert)
+        box.addAction(UIAlertAction(title: "취소", style: .cancel))
+        box.addAction(UIAlertAction(title: action, style: .destructive) { [weak self] _ in if let self { run(self) } })
+        present(box, animated: true)
+    }
+
+    private func removeOne() {
+        guard let shot, let i = album.shots.firstIndex(where: { $0.id == shot.id }) else { return }
+        album.remove(shot)
+        if album.shots.isEmpty { close() } else { open(album.shots[min(i, album.shots.count - 1)]) }
+    }
+    private func removeEvery() {
+        album.removeAll()
+        close()
+    }
+
+    private func close() {
+        guide.onStill = nil
+        guide.onStillChecked = nil
+        dismiss(animated: true)
+        onClose?()
+    }
+}

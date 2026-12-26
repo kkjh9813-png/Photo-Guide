@@ -1,0 +1,39 @@
+// 여러 파일이 같이 보는 현재 상태
+export const S = {
+  view: 'live', // live(카메라) · still(사진 보기)
+  scene: 'free', // person · cafe · land · city · free
+  settled: false, // 장면을 한 번이라도 정했는지
+  mode: 'auto',
+  autoMode: null,
+  zoom: 1,
+  zooming: false,
+  guide: true,
+  ar: 0.75, // 화면 가로 ÷ 세로
+  W: 300, // 화면 크기
+  H: 400,
+  marks: [],
+  taps: [], // 화면을 눌러 표시한 곳
+  items: [], // 카페에서 찾은 물건
+  st: {},
+  last: null,
+  down: null, // 폰이 아래를 보는 각도
+  roll: null, // 폰이 시계 방향으로 기운 각도
+  props: [], // 인물과 함께 보이는 소품
+  shade: null, // 인물과 배경의 밝기
+  body: null, // 찾은 사람의 크기와 위치
+};
+const cleaners = [];
+export const onReset = (f) => cleaners.push(f);
+export function resetGuide(marksToo) {
+  S.st = {};
+  S.last = null;
+  S.autoMode = null;
+  S.items = [];
+  S.props = [];
+  S.shade = S.body = null;
+  if (marksToo) {
+    S.marks = [];
+    S.taps = [];
+  }
+  cleaners.forEach((f) => f(marksToo));
+}

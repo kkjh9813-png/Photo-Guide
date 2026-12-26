@@ -1,0 +1,200 @@
+// 구도 판단 검사. 앱을 만들기 전에 클라우드에서 자동으로 돌아간다
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+(0, eval)(read('App/Resources/brain.js'));
+const B = globalThis.brain;
+const joints = (cx, top, h) =>
+  [[0, 0.07], [0.01, 0.055], [-0.01, 0.055], [0.02, 0.06], [-0.02, 0.06], [0.06, 0.18], [-0.06, 0.18], [0.08, 0.32],
+    [-0.08, 0.32], [0.08, 0.45], [-0.08, 0.45], [0.04, 0.5], [-0.04, 0.5], [0.04, 0.73], [-0.04, 0.73], [0.04, 0.95],
+    [-0.04, 0.95], [0, 0.17]].map(([x, y]) => (top + h * y > 1 ? [0, 1, 0] : [cx + x, top + h * y, 0.9]));
+// 위는 하늘색, 아래는 어두운 색인 그림
+const sea = (w, h, at, deg = 0) => {
+  const a = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const low = y > at * h + Math.tan((deg * Math.PI) / 180) * (x - w / 2);
+      a.set(low ? [30, 60, 80, 255] : [150, 200, 240, 255], (y * w + x) * 4);
+    }
+  return a;
+};
+const flat = (w, h) => new Uint8Array(w * h * 4).fill(120);
+// 무늬가 있는 그림. 누른 곳을 따라가려면 무늬가 필요하다
+const rough = (w, h) => new Uint8Array(w * h * 4).map((_, i) => ((Math.floor((i >> 2) / w / 7) * 37 + Math.floor(((i >> 2) % w) / 7) * 53) % 97) + 60);
+function run({ pose = null, things = [], city = flat(180, 240), land = flat(120, 160), scene = '', view = 'live', n = 25, before, down, roll, mode, faces, zoom = 1, start = 1000 }) {
+  B.begin(view, scene);
+  before?.();
+  let out;
+  for (let i = 0; i < n; i++) {
+    if (mode && i === n - 15) B.mode(mode);
+    const p = JSON.parse(B.plan());
+    const q = { now: start + i * 100, ar: 0.75, W: 402, H: 536, zoom, zooming: false, guide: true, poseDone: p.pose, down, roll, faces: p.face ? faces : undefined,
+      pose: p.pose ? pose : undefined, things: p.things ? things : undefined, city: [180, 240], land: [120, 160] };
+    out = JSON.parse(B.step(JSON.stringify(q), p.city ? city : null, p.land ? land : null));
+  }
+  return out;
+}
+const texts = (o) => o.draw.filter((d) => d.t).map((d) => d.t);
+const cup = (x, y, w, h) => [x, y, w, h, 0.8, 0];
+
+test('사람이 있으면 인물로 안내한다', () => {
+  const o = run({ pose: joints(0.3, 0.1, 0.8) });
+  assert.equal(o.scene, 'person');
+  assert.match(o.text, /뒤로/);
+});
+test('컵이 위쪽에 있으면 폰을 위로 옮기라고 한다', () => {
+  const o = run({ things: [cup(0.3, 0.05, 0.4, 0.4)] });
+  assert.equal(o.scene, 'cafe');
+  assert.match(o.text, /위로/);
+  assert.ok(texts(o).some((t) => t.endsWith('%')));
+});
+test('노트북은 건물이나 카페로 보지 않는다', () => {
+  assert.equal(run({ things: [[0.1, 0.1, 0.8, 0.8, 0.8, 16]] }).scene, 'free');
+});
+test('기운 수평선은 돌리라고 한다', () => {
+  const o = run({ land: sea(120, 160, 0.5, 5), city: sea(180, 240, 0.5, 5) });
+  assert.equal(o.scene, 'land');
+  assert.match(o.text, /5° 돌리세요/);
+});
+test('누른 곳을 표시하고 지울 수 있다', () => {
+  const o = run({ land: rough(120, 160), before: () => B.tap(0.4, 0.45) });
+  assert.equal(o.marked, true);
+  assert.match(o.text, /폰을|좋아요/);
+  B.wipe();
+  assert.equal(JSON.parse(B.step(JSON.stringify({ now: 9e3, ar: 0.75, W: 402, H: 536, zoom: 1, guide: false }), null, null)).marked, false);
+});
+test('사진 한 장도 바로 살펴본다', () => {
+  const o = run({ view: 'still', n: 1, things: [cup(0.3, 0.05, 0.4, 0.4)] });
+  assert.equal(o.scene, 'cafe');
+  assert.match(o.text, /더 좋아요$/);
+});
+test('앱과 판단 코드의 관절 수와 물건 수가 같다', () => {
+  const swift = read('App/Guide/Eyes.swift').split('JointName] = [')[1].split(']')[0];
+  assert.equal(swift.match(/\.\w+/g).length, 18);
+  assert.equal(JSON.parse(read('brain/detect/things.js').match(/NAMES = (\[.*?\]);/s)[1]).length, 36);
+});
+
+// 빛과 흔들림. fill(x, y)가 밝기를 정한다 (x, y는 0~1)
+const draw = (w, h, fill) => {
+  const a = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a.fill(fill(x / w, y / h), (y * w + x) * 4, (y * w + x) * 4 + 4);
+  return a;
+};
+const board = (x, y) => ((Math.floor(x * 40) + Math.floor(y * 30)) % 2 ? 200 : 60);
+const smear = (x, y) => { // 가로로 흔들린 무늬
+  let s = 0;
+  for (let i = -6; i <= 6; i++) s += board(x + i / 640, y);
+  return s / 13;
+};
+const F = (eye = 0.35, shut = 0) => [[0.35, 0.3, 0.3, 0.25, eye, eye, shut]];
+const inFace = (x, y) => x > 0.35 && x < 0.65 && y > 0.3 && y < 0.55;
+const check = (sharp, small, faces = []) =>
+  JSON.parse(B.check(JSON.stringify({ sharp: [640, 480], small: [120, 160], faces }), draw(640, 480, sharp), draw(120, 160, small))).map((n) => n.key);
+test('또렷하고 밝은 사진은 지적하지 않는다', () => assert.deepEqual(check(board, () => 130, F()), []));
+test('흔들린 사진을 알아챈다', () => assert.deepEqual(check(smear, () => 130), ['blur']));
+test('무늬가 없는 사진은 흔들렸다고 하지 않는다', () => assert.deepEqual(check(() => 130, () => 130), []));
+test('역광을 알아챈다', () => assert.deepEqual(check(board, (x, y) => (inFace(x, y) ? 45 : 200), F()), ['back']));
+test('얼굴 그늘을 알아챈다', () =>
+  assert.deepEqual(check(board, (x, y) => (inFace(x, y) ? (x < 0.5 ? 60 : 170) : 120), F()), ['shadow']));
+test('어두운 사진을 알아챈다', () => assert.deepEqual(check(board, () => 25), ['dark']));
+test('눈 감음은 두 방법이 같을 때만 말한다', () => {
+  assert.deepEqual(check(board, () => 130, F(0.1, 1)), ['eyes']);
+  assert.deepEqual(check(board, () => 130, F(0.17, 0)), []);
+  assert.deepEqual(check(board, () => 130, F(0.3, 1)), []);
+});
+test('찍기 전에도 어두우면 알려 준다', () => assert.match(run({ land: draw(120, 160, () => 20) }).light, /어두워요/));
+test('밝으면 빛 안내가 없다', () => assert.equal(run({}).light, ''));
+test('예시 그림이 모두 있다', () => {
+  const keys = [...read('brain/guide/examples.js').matchAll(/^  '([a-z]+-[a-z]+)':/gm)].map((m) => m[1]);
+  assert.equal(keys.length, 23);
+  for (const k of keys) assert.ok(fs.existsSync(new URL(`../App/Assets.xcassets/Examples/${k}.imageset/${k}.png`, import.meta.url)), k);
+  assert.equal(run({ things: [cup(0.3, 0.05, 0.4, 0.4)] }).example.key, 'cafe-center');
+  assert.equal(run({ pose: joints(0.3, 0.1, 0.8) }).example.key, 'person-full');
+});
+
+// 사진가 조언
+const one = (i, x = 0.3, y = 0.32) => [[x, y, 0.4, 0.4, 0.8, i]];
+test('음식 종류에 맞는 각도를 알려 준다', () => {
+  assert.match(run({ things: one(4), down: 65 }).tip, /더 세워 낮게.*65°/); // 케이크
+  assert.match(run({ things: one(7), down: 30 }).tip, /더 위에서.*30°/); // 피자
+  assert.match(run({ things: one(0), down: 70 }).tip, /45~55°/); // 컵
+  assert.match(run({ things: one(0), down: 81 }).tip, /수평으로/);
+  assert.doesNotMatch(run({ things: one(0), down: 48 }).tip, /°/);
+  assert.doesNotMatch(run({ things: one(0), down: 89 }).tip, /°/);
+});
+test('기울기를 모르면 각도 이야기를 하지 않는다', () => assert.doesNotMatch(run({ things: one(4) }).tip, /°/));
+test('얼굴에 너무 가까우면 2배 줌을 권한다', () => {
+  const near = { pose: joints(0.62, 0.2, 1.6), faces: [[0.4, 0.2, 0.4, 0.3, 0.3, 0.3, -1]] };
+  const o = run(near);
+  assert.match(o.tip, /2배 줌/);
+  assert.equal(o.zoom, 2);
+  assert.doesNotMatch(run({ ...near, zoom: 2 }).tip, /2배 줌/);
+});
+test('전신을 내려다보고 찍으면 폰을 낮추라고 한다', () =>
+  assert.match(run({ pose: joints(0.5, 0.15, 0.7), down: 25 }).tip, /허리 높이로 낮추고/));
+test('고칠 점이 없으면 조언이 돌아가며 바뀐다', () => {
+  const tips = new Set([0, 1, 2, 3, 4].map((i) => run({ things: one(0), start: i * 7000 + 2000 }).tip));
+  assert.equal(tips.size, 5);
+});
+test('조언의 첫 줄이 기본 도움말과 같다', () => {
+  const guides = ['person', 'cafe', 'landscape', 'building', 'free'].map((n) => read(`brain/guide/${n}.js`)).join();
+  const snaps = ['gaze', 'frame', 'line', 'low', 'flow', 'sil', 'dutch']; // 스냅 구도는 첫 줄을 그대로 가져다 쓴다
+  const body = read('brain/guide/coach.js').split('export const MORE')[1];
+  const first = [...body.matchAll(/^  '([a-z-]+)': \[\n    '([^']+)'/gm)];
+  assert.equal(first.length, 23);
+  for (const [, k, t] of first) if (!snaps.includes(k.split('-')[1])) assert.ok(guides.includes(`'${t}'`), k + ': ' + t);
+});
+
+// 스냅 구도
+const snap = (mode, more) => run({ mode, n: 40, down: 0, roll: 0, ...more });
+const at = (cx, top, h, turn = 0) => { // turn이 +면 화면 오른쪽을 본다
+  const j = joints(cx, top, h);
+  for (const i of [3, 4]) j[i][0] -= turn * h * 0.11;
+  return j;
+};
+test('시선 여백은 바라보는 쪽을 비운다', () => {
+  const right = snap('gaze', { pose: at(0.5, 0.2, 1.5, 0.6) });
+  assert.match(right.text, /오른쪽/); // 폰을 오른쪽으로 = 사람은 화면 왼쪽으로
+  assert.match(snap('gaze', { pose: at(0.33, 0.24, 1.5) }).text, /먼 곳을 바라보게/);
+  assert.equal(snap('gaze', { pose: at(0.33, 0.24, 1.5, 0.6) }).ok, true);
+});
+test('액자는 사람을 가운데로', () => {
+  assert.equal(snap('frame', { pose: joints(0.5, 0.32, 0.5) }).ok, true);
+  assert.match(snap('frame', { pose: joints(0.25, 0.32, 0.5) }).text, /왼쪽/);
+});
+test('길 따라는 사람을 작게', () => {
+  assert.match(snap('line', { pose: joints(0.5, 0.1, 0.8) }).text, /뒤로/);
+  assert.equal(snap('line', { pose: joints(0.5, 0.45, 0.36) }).ok, true);
+});
+test('로우앵글은 폰을 낮춰 올려다보게 한다', () => {
+  const pose = joints(0.5, 0.17, 0.74);
+  assert.match(snap('low', { pose, down: 15 }).text, /무릎 높이/);
+  assert.equal(snap('low', { pose, down: -12 }).ok, true);
+  assert.match(snap('low', { pose, down: -50 }).text, /너무 올려다/);
+});
+test('소품은 인물의 대각선 아래로', () => {
+  const pose = joints(0.33, 0.27, 1.2);
+  assert.match(snap('flow', { pose }).text, /가방이나 컵/);
+  const bag = (x, y) => [[x, y, 0.16, 0.14, 0.8, 28]];
+  const o = snap('flow', { pose, things: bag(0.36, 0.42) });
+  assert.match(o.text, /^가방 위치를 화면 오른쪽 아래로 옮기세요/);
+  assert.ok(texts(o).includes('가방'));
+  assert.equal(snap('flow', { pose, things: bag(0.6, 0.68) }).ok, true);
+});
+test('실루엣은 밝은 배경과 어두운 사람을 찾는다', () => {
+  const pose = joints(0.33, 0.28, 0.6);
+  const lit = (body, back) => draw(120, 160, (x, y) => (Math.abs(x - 0.33) < 0.1 && y > 0.25 && y < 0.9 ? body : back));
+  assert.match(snap('sil', { pose, land: lit(110, 120) }).text, /등지게/);
+  assert.match(snap('sil', { pose, land: lit(120, 220) }).text, /어둡게/);
+  const good = snap('sil', { pose, land: lit(25, 200) });
+  assert.equal(good.ok, true);
+  assert.equal(good.light, ''); // 일부러 어둡게 찍으므로 역광 안내를 하지 않는다
+});
+test('기울이기는 12도를 목표로 한다', () => {
+  const pose = joints(0.5, 0.22, 0.66);
+  assert.match(snap('dutch', { pose, roll: 0 }).text, /시계 방향으로 12°/);
+  assert.match(snap('dutch', { pose, roll: -5 }).text, /시계 반대 방향으로 7°/);
+  assert.equal(snap('dutch', { pose, roll: 12 }).ok, true);
+  assert.equal(snap('dutch', { pose, roll: undefined }).ok, true); // 기울기를 모르면 위치만 본다
+});

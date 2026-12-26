@@ -1,0 +1,44 @@
+# 클라우드 맥에서 아이폰 설치 파일(IPA)을 만든다. 서명은 하지 않고, 설치할 때 Sideloadly가 한다
+name: Build iPhone app
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: 구도 판단 코드 묶기와 검사
+        run: |
+          npx --yes esbuild@0.25.0 brain/main.js --bundle --format=iife --charset=utf8 --target=es2020 --outfile=App/Resources/brain.js
+          node --test tests/*.mjs
+      - name: Xcode 프로젝트 만들기
+        run: |
+          which xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: 앱 빌드
+        run: |
+          set -o pipefail
+          xcodebuild -project PhotoGuide.xcodeproj -scheme PhotoGuide -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 \
+            || { grep -E "error:|BUILD FAILED" build.log | sort -u | head -60; tail -30 build.log; exit 1; }
+          grep -E "warning:.*App/" build.log | sort -u | head -30 || true
+      - name: 설치 파일 만들기
+        run: |
+          APP=build/Build/Products/Release-iphoneos/PhotoGuide.app
+          test -f "$APP/brain.js" && test -d "$APP/Things.mlmodelc"
+          mkdir Payload && cp -R "$APP" Payload/
+          zip -qry PhotoGuide.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoGuide-ipa
+          path: PhotoGuide.ipa
+          retention-days: 30

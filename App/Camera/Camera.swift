@@ -1,7 +1,7 @@
 import AVFoundation
 import UIKit
 
-/// 카메라 켜기, 앞뒤 전환, 줌, 초점과 밝기, 촬영
+/// 카메라 켜기, 앞뒤 전환, 줌, 초점과 밝기, 촬영과 연속 촬영, 인물사진
 final class Camera: NSObject {
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "photoguide.camera", qos: .userInitiated)
@@ -15,11 +15,28 @@ final class Camera: NSObject {
     private(set) var position: AVCaptureDevice.Position = .back
     weak var previewLayer: AVCaptureVideoPreviewLayer?
 
+    /// 찍은 사진 한 장. source는 배경을 흐리기 전 사진으로, 흔들림을 볼 때 쓴다
+    struct Shot {
+        let data: Data, source: Data
+        let burst: Bool
+        let portrait: Bool, blurred: Bool // 인물사진으로 찍었는지, 배경을 실제로 흐렸는지
+    }
+    private struct Job { let ratio: Ratio, burst: Bool, portrait: Bool }
+    private var jobs: [Int64: Job] = [:]
+    private let jobLock = NSLock()
+    private let finishing = DispatchQueue(label: "photoguide.finish", qos: .userInitiated) // 사진 자르기와 흐리기
+    private var portrait = false // queue에서만 쓴다
+    private var bursting = false, burstOpen = false, burstCount = 0, flying = 0 // queue에서만 쓴다
+
     // 모두 메인 스레드에서 불린다
     var onZoom: ((_ zoom: CGFloat, _ range: ClosedRange<CGFloat>) -> Void)?
     var onSceneMoved: (() -> Void)?
     var onShutter: (() -> Void)?
-    var onPhoto: ((Data) -> Void)?
+    var onPhoto: ((Shot) -> Void)?
+    var onBurst: ((Int) -> Void)? // 연속 촬영 장수
+    var onBurstEnd: (() -> Void)?
+    var onNoPortrait: (() -> Void)? // 이 카메라로는 인물사진을 찍을 수 없을 때
+    var onTurn: ((Int) -> Void)? // 폰을 돌렸을 때 안내를 돌릴 각도
     var onFail: ((String, String) -> Void)?
 
     override init() {
@@ -53,10 +70,11 @@ final class Camera: NSObject {
         DispatchQueue.main.async { self.onFail?(title, detail) }
     }
 
-    private static func find(_ position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+    /// 깊이를 재려면 앞쪽은 TrueDepth, 뒤쪽은 렌즈가 둘 이상인 카메라가 필요하다
+    private static func find(_ position: AVCaptureDevice.Position, deep: Bool) -> AVCaptureDevice? {
         let kinds: [AVCaptureDevice.DeviceType] = position == .back
             ? [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
-            : [.builtInWideAngleCamera, .builtInTrueDepthCamera]
+            : deep ? [.builtInTrueDepthCamera, .builtInWideAngleCamera] : [.builtInWideAngleCamera, .builtInTrueDepthCamera]
         for kind in kinds {
             if let device = AVCaptureDevice.default(kind, for: .video, position: position) { return device }
         }
@@ -64,11 +82,15 @@ final class Camera: NSObject {
     }
 
     private func configure(_ side: AVCaptureDevice.Position) {
-        guard let device = Self.find(side), let fresh = try? AVCaptureDeviceInput(device: device) else {
+        guard let device = Self.find(side, deep: portrait), let fresh = try? AVCaptureDeviceInput(device: device) else {
             fail("카메라를 찾지 못했어요", "오른쪽 위 버튼으로 사진을 골라 살펴볼 수 있어요")
             return
         }
         let old = input
+        bursting = false
+        // 초광각이 함께 있는 카메라는 내부 1.0이 화면의 0.5×에 해당한다
+        let hasUltraWide = device.constituentDevices.contains { $0.deviceType == .builtInUltraWideCamera }
+        let one = hasUltraWide ? CGFloat(device.virtualDeviceSwitchOverVideoZoomFactors.first?.doubleValue ?? 2) : 1
         session.beginConfiguration()
         session.sessionPreset = .photo
         if let old { session.removeInput(old) }
@@ -83,18 +105,56 @@ final class Camera: NSObject {
         where !session.outputs.contains(output) && session.canAddOutput(output) {
             session.addOutput(output)
         }
+        let deep = setDepth(one)
         addButtonControls()
         session.commitConfiguration()
 
         guard let current = input?.device else { return }
-        // 초광각이 함께 있는 카메라는 내부 1.0이 화면의 0.5×에 해당한다
-        let hasUltraWide = current.constituentDevices.contains { $0.deviceType == .builtInUltraWideCamera }
-        base = hasUltraWide ? CGFloat(current.virtualDeviceSwitchOverVideoZoomFactors.first?.doubleValue ?? 2) : 1
-        change { $0.videoZoomFactor = min(max(self.base, $0.minAvailableVideoZoomFactor), $0.maxAvailableVideoZoomFactor) }
+        if current == device { base = one }
+        change { $0.videoZoomFactor = self.allowed(self.base, $0) }
         automatic()
         if !session.isRunning { session.startRunning() }
         ready = true
-        DispatchQueue.main.async { self.watch(current) }
+        DispatchQueue.main.async {
+            self.watch(current)
+            if !deep { self.onNoPortrait?() }
+        }
+    }
+
+    // MARK: 인물사진
+
+    /// 깊이를 함께 재며 찍는다. 배경은 찍은 뒤에 흐린다 (Develop.swift)
+    func setPortrait(_ on: Bool) {
+        queue.async {
+            guard on != self.portrait else { return }
+            self.portrait = on
+            if self.ready { self.configure(self.position) }
+        }
+    }
+
+    /// 인물사진이 켜졌는데 깊이를 못 재면 끄고 false
+    private func setDepth(_ one: CGFloat) -> Bool {
+        let can = portrait && photoOutput.isDepthDataDeliverySupported
+        if can {
+            change { $0.videoZoomFactor = min(max(one, $0.minAvailableVideoZoomFactor), $0.maxAvailableVideoZoomFactor) }
+            if photoOutput.isResponsiveCaptureEnabled { photoOutput.isResponsiveCaptureEnabled = false }
+        }
+        if photoOutput.isDepthDataDeliveryEnabled != can { photoOutput.isDepthDataDeliveryEnabled = can }
+        if photoOutput.isPortraitEffectsMatteDeliverySupported { photoOutput.isPortraitEffectsMatteDeliveryEnabled = can }
+        // 이어서 찍을 때 앞 사진의 처리를 기다리지 않게 한다
+        if !can, photoOutput.isResponsiveCaptureSupported, photoOutput.isZeroShutterLagEnabled { photoOutput.isResponsiveCaptureEnabled = true }
+        let failed = portrait && !can
+        if failed { portrait = false }
+        return !failed
+    }
+
+    /// 지금 쓸 수 있는 배율 가운데 가장 가까운 값. 깊이를 잴 때는 정해진 배율만 쓸 수 있다
+    private func allowed(_ factor: CGFloat, _ device: AVCaptureDevice) -> CGFloat {
+        let safe = min(max(factor, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+        guard photoOutput.isDepthDataDeliveryEnabled else { return safe }
+        let ranges = device.activeFormat.supportedVideoZoomRangesForDepthDataDelivery
+        if ranges.isEmpty || ranges.contains(where: { $0.contains(safe) }) { return safe }
+        return ranges.flatMap { [$0.lowerBound, $0.upperBound] }.min { abs($0 - safe) < abs($1 - safe) } ?? safe
     }
 
     /// 폰 방향과 줌이 바뀌는지 지켜본다
@@ -104,7 +164,10 @@ final class Camera: NSObject {
         watching = [
             turn.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] turn, _ in
                 let angle = turn.videoRotationAngleForHorizonLevelPreview
-                DispatchQueue.main.async { self?.level(angle) }
+                DispatchQueue.main.async { self?.level(preview: angle) }
+            },
+            turn.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.level() }
             },
             device.observe(\.videoZoomFactor, options: [.initial, .new]) { [weak self] device, _ in
                 let factor = device.videoZoomFactor
@@ -116,9 +179,14 @@ final class Camera: NSObject {
         ]
     }
 
-    private func level(_ angle: CGFloat) {
-        if let link = previewLayer?.connection, link.isVideoRotationAngleSupported(angle) { link.videoRotationAngle = angle }
+    /// 화면은 세로로 고정하고, 살펴볼 영상은 폰을 든 방향대로 똑바로 세운다
+    private func level(preview: CGFloat? = nil) {
+        guard let rotation else { return }
+        let still = preview ?? rotation.videoRotationAngleForHorizonLevelPreview
+        if let link = previewLayer?.connection, link.isVideoRotationAngleSupported(still) { link.videoRotationAngle = still }
+        let angle = rotation.videoRotationAngleForHorizonLevelCapture
         let mirrored = position == .front
+        onTurn?(Self.turn(preview: still, capture: angle, front: mirrored))
         queue.async {
             guard let link = self.videoOutput.connection(with: .video) else { return }
             if link.isVideoRotationAngleSupported(angle) { link.videoRotationAngle = angle }
@@ -129,14 +197,25 @@ final class Camera: NSObject {
         }
     }
 
+    /// 안내를 돌릴 각도(시계 방향, -90 0 90 180). 앞 카메라는 반대쪽을 보므로 방향이 뒤집힌다
+    static func turn(preview: CGFloat, capture: CGFloat, front: Bool) -> Int {
+        let step = Int(((capture - preview) / 90).rounded()) * (front ? 1 : -1)
+        return [0, 90, 180, -90][((step % 4) + 4) % 4]
+    }
+
     @objc private func broke(_ note: Notification) { resume() }
     @objc private func moved(_ note: Notification) { DispatchQueue.main.async { self.onSceneMoved?() } }
 
     // MARK: 줌
 
     private func range(of device: AVCaptureDevice) -> ClosedRange<CGFloat> {
-        let low = device.minAvailableVideoZoomFactor / base
-        let high = min(Config.zoomLimit, device.maxAvailableVideoZoomFactor / base)
+        var low = device.minAvailableVideoZoomFactor / base
+        var high = min(Config.zoomLimit, device.maxAvailableVideoZoomFactor / base)
+        let ranges = photoOutput.isDepthDataDeliveryEnabled ? device.activeFormat.supportedVideoZoomRangesForDepthDataDelivery : []
+        if let least = ranges.map(\.lowerBound).min(), let most = ranges.map(\.upperBound).max() {
+            low = max(low, least / base)
+            high = min(high, most / base)
+        }
         return low...max(low, high)
     }
 
@@ -145,8 +224,8 @@ final class Camera: NSObject {
         queue.async {
             self.change { device in
                 let range = self.range(of: device)
-                let factor = min(max(value, range.lowerBound), range.upperBound) * self.base
-                if smooth {
+                let factor = self.allowed(min(max(value, range.lowerBound), range.upperBound) * self.base, device)
+                if smooth, !self.photoOutput.isDepthDataDeliveryEnabled {
                     device.ramp(toVideoZoomFactor: factor, withRate: 10)
                 } else {
                     if device.isRampingVideoZoom { device.cancelVideoZoomRamp() }
@@ -217,31 +296,111 @@ final class Camera: NSObject {
 
     // MARK: 촬영
 
-    func shoot() {
+    func canFlash(_ mode: AVCaptureDevice.FlashMode) -> Bool { photoOutput.supportedFlashModes.contains(mode) }
+
+    func shoot(flash: AVCaptureDevice.FlashMode, ratio: Ratio) {
         let angle = rotation?.videoRotationAngleForHorizonLevelCapture
         let mirrored = position == .front
         queue.async {
-            guard self.session.isRunning, let link = self.photoOutput.connection(with: .video), link.isActive else { return }
-            if let angle, link.isVideoRotationAngleSupported(angle) { link.videoRotationAngle = angle }
-            if link.isVideoMirroringSupported {
-                link.automaticallyAdjustsVideoMirroring = false
-                link.isVideoMirrored = mirrored // 화면에 보인 그대로 저장한다
-            }
+            guard self.aimPhoto(angle, mirrored) else { return }
             let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
-            self.photoOutput.capturePhoto(with: settings, delegate: self)
+            if self.photoOutput.supportedFlashModes.contains(flash) { settings.flashMode = flash }
+            settings.isDepthDataDeliveryEnabled = self.photoOutput.isDepthDataDeliveryEnabled
+            settings.isPortraitEffectsMatteDeliveryEnabled = self.photoOutput.isPortraitEffectsMatteDeliveryEnabled
+            self.take(settings, Job(ratio: ratio, burst: false, portrait: self.portrait))
         }
+    }
+
+    /// 사진 방향을 폰을 든 방향에 맞춘다. 찍을 수 없으면 false
+    private func aimPhoto(_ angle: CGFloat?, _ mirrored: Bool) -> Bool {
+        guard session.isRunning, let link = photoOutput.connection(with: .video), link.isActive else { return false }
+        if let angle, link.isVideoRotationAngleSupported(angle) { link.videoRotationAngle = angle }
+        if link.isVideoMirroringSupported {
+            link.automaticallyAdjustsVideoMirroring = false
+            link.isVideoMirrored = mirrored // 화면에 보인 그대로 저장한다
+        }
+        return true
+    }
+
+    private func take(_ settings: AVCapturePhotoSettings, _ job: Job) {
+        jobLock.withLock { jobs[settings.uniqueID] = job }
+        flying += 1
+        photoOutput.capturePhoto(with: settings, delegate: self)
+    }
+
+    // MARK: 연속 촬영
+
+    /// 멈출 때까지 이어서 찍는다. 빠르게 찍으려고 플래시와 배경 흐림은 쓰지 않는다
+    func startBurst(ratio: Ratio) {
+        let angle = rotation?.videoRotationAngleForHorizonLevelCapture
+        let mirrored = position == .front
+        queue.async {
+            guard !self.bursting, !self.burstOpen, self.aimPhoto(angle, mirrored) else { return }
+            self.bursting = true
+            self.burstOpen = true
+            self.burstCount = 0
+            self.nextBurst(ratio)
+        }
+    }
+
+    func stopBurst() {
+        queue.async {
+            self.bursting = false
+            self.closeBurst()
+        }
+    }
+
+    private func nextBurst(_ ratio: Ratio) {
+        guard bursting, burstCount < Config.burstMost, session.isRunning else {
+            bursting = false
+            return closeBurst()
+        }
+        if flying < 3 { // 앞 사진이 밀려 있으면 이번에는 건너뛴다
+            let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+            settings.photoQualityPrioritization = .speed
+            burstCount += 1
+            take(settings, Job(ratio: ratio, burst: true, portrait: false))
+            let count = burstCount
+            DispatchQueue.main.async { self.onBurst?(count) }
+        }
+        queue.asyncAfter(deadline: .now() + Config.burstGap) { self.nextBurst(ratio) }
+    }
+
+    /// 찍던 사진이 모두 나온 뒤에 끝났다고 알린다
+    private func closeBurst() {
+        guard burstOpen, !bursting, flying == 0 else { return }
+        burstOpen = false
+        finishing.async { DispatchQueue.main.async { self.onBurstEnd?() } }
     }
 }
 
 extension Camera: AVCapturePhotoCaptureDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput, willCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings) {
-        DispatchQueue.main.async { self.onShutter?() }
+        let burst = jobLock.withLock { jobs[resolvedSettings.uniqueID]?.burst == true }
+        if !burst { DispatchQueue.main.async { self.onShutter?() } }
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        let job = jobLock.withLock { jobs[photo.resolvedSettings.uniqueID] } ?? Job(ratio: .normal, burst: false, portrait: false)
         let data = error == nil ? photo.fileDataRepresentation() : nil
-        DispatchQueue.main.async {
-            if let data { self.onPhoto?(data) } else { self.onFail?("사진을 찍지 못했어요", "다시 한 번 눌러주세요") }
+        let deep = photo.depthData != nil
+        finishing.async {
+            let made = data.map { Develop.finish($0, ratio: job.ratio, blur: job.portrait && deep) }
+            DispatchQueue.main.async {
+                if let data, let made {
+                    self.onPhoto?(Shot(data: made.data, source: data, burst: job.burst, portrait: job.portrait, blurred: made.blurred))
+                } else if !job.burst {
+                    self.onFail?("사진을 찍지 못했어요", "다시 한 번 눌러주세요")
+                }
+            }
+        }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {
+        jobLock.withLock { jobs[resolvedSettings.uniqueID] = nil }
+        queue.async {
+            self.flying = max(0, self.flying - 1)
+            self.closeBurst()
         }
     }
 }

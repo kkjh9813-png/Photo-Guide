@@ -4,9 +4,10 @@ import UIKit
 final class SceneMenu: UIButton {
     var onPick: ((_ scene: String, _ mode: String) -> Void)?
     private var scenes: [Brain.Scene] = []
-    private var scene = "", mode = "auto" // scene이 비어 있으면 자동 인식
+    private(set) var scene = ""
+    private var mode = "auto" // scene이 비어 있으면 자동 인식
 
-    private static let icons = ["now": "viewfinder", "person": "person.fill", "wild": "figure.hiking", "urban": "figure.walk", "view": "building.columns.fill", "mix": "tree.fill", "room": "sofa.fill", "land": "mountain.2.fill", "city": "building.2.fill", "cafe": "cup.and.saucer.fill", "free": "camera.fill"]
+    private static let icons = ["now": "viewfinder", "selfie": "face.smiling", "person": "person.fill", "wild": "figure.hiking", "urban": "figure.walk", "view": "building.columns.fill", "mix": "tree.fill", "room": "sofa.fill", "land": "mountain.2.fill", "city": "building.2.fill", "cafe": "cup.and.saucer.fill", "free": "camera.fill"]
 
     init() {
         super.init(frame: .zero)

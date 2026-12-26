@@ -13,6 +13,7 @@ export const S = {
   autoMode: null,
   zoom: 1,
   low: 1, // 가장 넓게 볼 수 있는 배율 (초광각이 있으면 0.5)
+  high: 10, // 가장 크게 확대할 수 있는 배율. 인물사진에서는 작아진다
   zooming: false,
   guide: true,
   ar: 0.75, // 화면 가로 ÷ 세로

@@ -94,8 +94,8 @@ function person(l, now) {
   const a = personGuide.advise(m, use, zoom, S.st);
   return { ...a, use, boxes: [m], pairs: [{ a: a.anchor, t: a.target }], lines: [] };
 }
-// 줌과 폰 각도. 이미 찍은 사진에서는 모른다
-const known = () => (S.view === 'live' ? { zoom: S.zoom, low: S.low, down: S.down, roll: S.roll } : null);
+// 줌과 폰 각도. 이미 찍은 사진에서는 모른다. 더 확대할 수 없으면 확대하라고 되풀이하지 않게 충분한 것으로 본다
+const known = () => (S.view === 'live' ? { zoom: S.zoom >= S.high - 0.05 ? 99 : S.zoom, low: S.low, down: S.down, roll: S.roll } : null);
 // 자동에서 기본보다 더 어울리는 구도를 골랐으면 그 구도를 쓴다
 function pickAuto(list, usual) {
   if (S.mode !== 'auto') return S.mode;

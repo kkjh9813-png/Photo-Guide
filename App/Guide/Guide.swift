@@ -18,6 +18,8 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var still: CVPixelBuffer?
     private var live = true
     private var last: CFTimeInterval = 0
+    private var turn = 0
+    private var ratio = Ratio.normal
     private let motion = CMMotionManager()
     /// 앞 카메라는 반대쪽을 보므로 각도를 뒤집는다
     var facingFront: (() -> Bool)?
@@ -34,21 +36,25 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     // MARK: 화면에서 부르는 것
 
-    func setSize(_ size: CGSize) {
+    /// size는 안내를 그리는 곳의 크기, turn은 폰을 돌린 각도, ratio는 사진 비율
+    func setView(_ size: CGSize, turn: Int, ratio: Ratio) {
         queue.async {
             guard size.width > 0, size.height > 0 else { return }
-            let before = self.look.W > self.look.H
+            let changed = turn != self.turn || ratio != self.ratio
+            self.turn = turn
+            self.ratio = ratio
             self.look.W = Double(size.width)
             self.look.H = Double(size.height)
-            if self.live, before != (self.look.W > self.look.H) { self.brain?.turned() }
+            if self.live, changed { self.brain?.turned() }
         }
     }
 
-    func setZoom(_ zoom: CGFloat, low: CGFloat, moving: Bool) {
+    func setZoom(_ zoom: CGFloat, range: ClosedRange<CGFloat>, moving: Bool) {
         queue.async {
             let next = Double(zoom), k = next / self.look.zoom
             self.look.zooming = moving
-            self.look.low = Double(low)
+            self.look.low = Double(range.lowerBound)
+            self.look.high = Double(range.upperBound)
             guard abs(k - 1) > 0.001 else { return }
             self.look.zoom = next
             self.brain?.zoomed(k)
@@ -56,13 +62,12 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
 
     func setOn(_ on: Bool) { queue.async { self.look.guide = on } }
+    func setGrid(_ on: Bool) { queue.async { self.look.grid = on } }
     func tap(_ p: CGPoint) { act { $0.tap(Double(p.x), Double(p.y)) } }
     func wipe() { act { $0.wipe() } }
     func mode(_ key: String) { act { $0.mode(key) } }
 
     func pick(_ scene: String, _ mode: String) { act { $0.pick(scene, mode) } }
-    /// 자동일 때 다음에는 다른 구도를 권하게 한다
-    func shot() { act { $0.shot() } }
     func menu(_ done: @escaping ([Brain.Scene]) -> Void) {
         queue.async {
             let list = self.brain?.menu() ?? []
@@ -141,9 +146,10 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let now = CACurrentMediaTime()
-        guard live, now - last >= Config.loopSeconds, let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        guard live, now - last >= Config.loopSeconds, let whole = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         // 폰을 돌리는 중이라 화면과 영상의 방향이 다르면 건너뛴다
-        guard (CVPixelBufferGetWidth(buffer) > CVPixelBufferGetHeight(buffer)) == (look.W > look.H) else { return }
+        guard (CVPixelBufferGetWidth(whole) > CVPixelBufferGetHeight(whole)) == (turn % 180 != 0) else { return }
+        guard let buffer = ratio == .normal ? whole : Pixels.crop(whole, ratio) else { return } // 화면에 보이는 곳만 살펴본다
         last = now
         if let advice = study(buffer, now) { DispatchQueue.main.async { self.onLive?(advice) } }
     }
@@ -169,6 +175,7 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard q.guide else { return brain.step(q, city: nil, land: nil) }
         guard let plan = brain.plan() else { return nil }
         if live {
+            q.front = facingFront?() == true
             q.down = tilt()
             q.roll = roll()
         }

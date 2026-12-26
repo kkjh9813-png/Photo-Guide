@@ -101,13 +101,15 @@ function withCoach(a, got, q) {
   if (S.view === 'still') return a;
   return advice ? { ...a, tip: advice.tip, zoom: a.zoom || advice.zoom || null } : { ...a, tip: basic };
 }
+// 갈 수 없는 배율은 권하지 않는다
+const reach = (z) => z && (Math.min(z, S.high) > S.zoom + 0.05 || z < S.zoom) && Math.min(z, S.high);
 const answer = (p, d) =>
   JSON.stringify({
     draw: S.guide ? [...overlay(d), ...(S.zooming ? [] : arrow(p?.act))] : S.grid ? plainGrid() : [],
     text: S.guide ? p?.text || '' : '',
     tip: S.guide ? p?.tip || '' : '',
     ok: !!(S.guide && p?.ok),
-    zoom: (S.guide && !S.zooming && p?.zoom) || 0,
+    zoom: (S.guide && !S.zooming && reach(p?.zoom)) || 0,
     modes: modes(),
     scene: S.scene,
     picked: S.picked || '',
@@ -189,7 +191,7 @@ globalThis.brain = {
   step(text, city, land) {
     const q = JSON.parse(text),
       now = q.now;
-    Object.assign(S, { ar: q.ar, W: q.W, H: q.H, zoom: q.zoom, low: q.low ?? 1, zooming: q.zooming, guide: q.guide });
+    Object.assign(S, { ar: q.ar, W: q.W, H: q.H, zoom: q.zoom, low: q.low ?? 1, high: q.high ?? 10, zooming: q.zooming, guide: q.guide });
     S.front = !!q.front;
     S.grid = q.grid ?? true;
     S.down = q.down ?? null;

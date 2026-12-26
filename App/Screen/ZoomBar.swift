@@ -7,6 +7,7 @@ final class ZoomBar: UIView {
     private let row = UIStackView()
     private var zoom: CGFloat = 1
     private var low: CGFloat = 1
+    private var high: CGFloat = Config.zoomLimit
     private var suggestion: CGFloat = 0
     private var start: CGFloat = 1
     private var drawn = ""
@@ -32,9 +33,10 @@ final class ZoomBar: UIView {
     }
     required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
 
-    func update(zoom: CGFloat, low: CGFloat) {
+    func update(zoom: CGFloat, range: ClosedRange<CGFloat>) {
         self.zoom = zoom
-        self.low = low
+        low = range.lowerBound
+        high = range.upperBound
         redraw()
     }
     func suggest(_ value: CGFloat) {
@@ -53,7 +55,7 @@ final class ZoomBar: UIView {
             now?.setTitle(name(zoom) + "×", for: .normal)
             return
         }
-        let list = (low < 0.95 ? [low] : []) + Config.zooms
+        let list = (low < 0.95 ? [low] : []) + Config.zooms.filter { $0 == 1 || $0 <= high + 0.05 }
         let current = list.last { zoom >= $0 - 0.05 } ?? list[0]
         let extra = suggestion > 0 && abs(suggestion - zoom) > 0.05 ? suggestion : 0
         let key = "\(list)\(name(zoom))\(current)\(extra)"

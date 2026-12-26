@@ -1,4 +1,5 @@
 #if DEBUG
+import AVFoundation
 import Photos
 import UIKit
 
@@ -24,6 +25,8 @@ enum SelfCheck {
         card(screen.view)
         brain()
         linking()
+        quick(screen)
+        develop()
         let album = album()
         let guide = Guide()
         guard let image = UIImage(named: "cafe-center") else { return finish() }
@@ -35,9 +38,11 @@ enum SelfCheck {
             log(texts(page.view).contains { $0.contains("좋아요") || $0.contains("맞아요") || $0.contains("눌러") }, "앨범 안내: \(texts(page.view))")
             saving(page, album) {
                 page.dismiss(animated: false)
-                turn(screen) {
-                    album.removeAll()
-                    log(album.shots.isEmpty, "사진 모두 삭제")
+                album.removeAll()
+                log(album.shots.isEmpty, "사진 모두 삭제")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    log(screen.view.bounds.height > screen.view.bounds.width && AppDelegate.upright, "앨범에서 돌아오면 카메라는 세로")
+                    turn(screen)
                     autoSave(screen, image)
                 }
             }
@@ -130,7 +135,7 @@ enum SelfCheck {
     private static func menus(_ root: UIView) {
         guard let button = root.subviews.compactMap({ $0 as? SceneMenu }).first else { return log(false, "장면 메뉴") }
         let groups = button.menu?.children.compactMap { $0 as? UIMenu } ?? []
-        log(groups.map(\.title) == ["즉석 구도", "인물", "자연+인물", "도시+인물", "실내", "자연·풍경", "도시풍경", "도시+자연", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
+        log(groups.map(\.title) == ["즉석 구도", "셀카", "인물", "자연+인물", "도시+인물", "실내", "자연·풍경", "도시풍경", "도시+자연", "도시·건물", "카페", "일반"], "장면 메뉴: \(groups.map { "\($0.title) \($0.children.count)" })")
         button.update(scene: "wild", mode: "tiny") // 가장 긴 이름
         root.setNeedsLayout()
         root.layoutIfNeeded()
@@ -222,25 +227,142 @@ enum SelfCheck {
             log(kept.shots.first.map(kept.linked) == true, "저장한 사진의 갤러리 번호를 기억함")
             kept.removeAll()
             log(AlbumStore().shots.isEmpty, "저장한 사진 파일도 지워짐")
-            finish()
+            burst(screen, image)
         }
     }
 
-    /// 가로로 돌려 배치를 본다
-    private static func turn(_ screen: CameraController, then: @escaping () -> Void) {
-        print("CHECK 지원 방향", Bundle.main.infoDictionary?["UISupportedInterfaceOrientations"] ?? "없음",
-              screen.view.window?.rootViewController?.supportedInterfaceOrientations.rawValue ?? 0)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            screen.view.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-            screen.view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { print("CHECK 회전 오류", $0) }
+    private static func all<T: UIView>(_ view: UIView, _ kind: T.Type) -> [T] {
+        view.subviews.flatMap { ((($0 as? T).map { [$0] }) ?? []) + all($0, kind) }
+    }
+    /// 폰을 돌려도 제자리에 있어야 하는 것들의 자리
+    private static func fixed(_ root: UIView) -> [CGRect] {
+        root.layoutIfNeeded()
+        return root.subviews.filter { $0 is UIButton || $0 is ModeBar }.map(\.frame)
+    }
+
+    /// 폰을 돌리면 버튼은 그대로이고 안내 문구와 구도 그림만 도는지 본다
+    private static func turn(_ screen: CameraController) {
+        log([(0, false), (180, true)].allSatisfy { Camera.turn(preview: 90, capture: $0.0, front: $0.1) == 90 }
+            && Camera.turn(preview: 90, capture: 90, front: false) == 0 && Camera.turn(preview: 90, capture: 180, front: false) == -90
+            && Camera.turn(preview: 90, capture: 270, front: false) == 180, "폰 방향마다 안내를 돌릴 각도")
+        guard let root = screen.view, let over = all(root, PassView.self).first, let stage = all(root, PreviewView.self).first,
+              let words = all(root, MessageView.self).first, let zoom = all(root, ZoomBar.self).first else { return log(false, "안내 틀") }
+        words.brief("돌린 화면의 안내 문구", "도움말도 함께 돌아요", seconds: 1)
+        let before = fixed(root), bar = zoom.frame
+        for angle in [90, -90, 180, 0] {
+            screen.turn(to: angle)
+            root.layoutIfNeeded()
+            let text = words.convert(words.bounds, to: stage), spin = atan2(over.transform.b, over.transform.a) * 180 / .pi
+            let place = "\(Int(text.minX)) \(Int(text.minY)) \(Int(text.width))×\(Int(text.height))"
+            log(fixed(root) == before && zoom.frame == bar && abs(abs(spin) - CGFloat(abs(angle))) < 1, "\(angle)° 돌려도 버튼은 제자리")
+            log(stage.bounds.insetBy(dx: -1, dy: -1).contains(text) && !text.intersects(bar) && (text.width < text.height) == (abs(angle) == 90), "\(angle)° 안내 문구 자리: \(place)")
+            sizes(root, "\(angle)°")
         }
+    }
+
+    /// 왼쪽 위 설정 메뉴: 항목이 다 있고, 비율을 바꿔도 버튼이 움직이지 않는지 본다
+    private static func quick(_ screen: CameraController) {
+        guard let root = screen.view, let menu = all(root, QuickMenu.self).first, let stage = all(root, PreviewView.self).first else { return log(false, "설정 메뉴") }
+        let names = menu.menu?.children.flatMap { ($0 as? UIMenu)?.children.map(\.title) ?? [] } ?? []
+        log(names == ["격자", "구도 안내", "인물사진 (배경 흐림)", "플래시 자동", "플래시 끄기", "플래시 켜기", "4:3", "16:9", "1:1"], "설정 메뉴: \(names)")
+        let old = menu.choice
+        menu.set { $0.ratio = .normal }
+        root.setNeedsLayout()
+        let before = fixed(root)
+        for ratio in Ratio.allCases {
+            menu.set { $0.ratio = ratio }
+            root.setNeedsLayout()
+            let same = fixed(root) == before, box = stage.frame
+            log(same && abs(box.height / box.width - ratio.long) < 0.01 && root.bounds.contains(box), "비율 \(ratio.rawValue): \(box)")
+            sizes(root, ratio.rawValue)
+        }
+        menu.set { $0.ratio = .square; $0.flash = .auto; $0.grid = false }
+        let again = QuickMenu().choice
+        log(again.ratio == .square && again.flash == .auto && !again.grid, "비율, 플래시, 격자를 기억함")
+        menu.set { $0.guide = false }
+        menu.set { $0 = old }
+    }
+
+    /// 비율 자르기와 배경 흐림. 깊이가 담긴 사진을 만들어 방향과 크기가 그대로인지 본다
+    private static func develop() {
+        // 줄무늬 바탕. 왼쪽 위 구석만 빨갛다 (원본 화소 기준)
+        func photo(_ turn: Int, depth: Bool) -> Data? {
+            let w = 1600, h = 1200
+            guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+            for x in stride(from: 0, to: w, by: 8) {
+                c.setFillColor(gray: x % 16 == 0 ? 0.1 : 0.9, alpha: 1)
+                c.fill(CGRect(x: x, y: 0, width: 8, height: h))
+            }
+            c.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+            c.fill(CGRect(x: 0, y: h - 300, width: 300, height: 300))
+            let out = NSMutableData()
+            guard let image = c.makeImage(), let target = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return nil }
+            CGImageDestinationAddImage(target, image, [kCGImagePropertyOrientation: turn] as CFDictionary)
+            if depth {
+                let dw = 400, dh = 300
+                var near = [Float](repeating: 0.2, count: dw * dh) // 가운데만 가깝다
+                for y in 75..<225 { for x in 100..<300 { near[y * dw + x] = 2 } }
+                let info: [AnyHashable: Any] = near.withUnsafeBytes {
+                    [kCGImageAuxiliaryDataInfoData as String: Data($0),
+                     kCGImageAuxiliaryDataInfoDataDescription as String: ["PixelFormat": kCVPixelFormatType_DisparityFloat32, "Width": dw, "Height": dh, "BytesPerRow": dw * 4]]
+                }
+                guard let made = try? AVDepthData(fromDictionaryRepresentation: info).converting(toDepthDataType: kCVPixelFormatType_DisparityFloat16) else { return nil }
+                var kind: NSString?
+                guard let extra = made.dictionaryRepresentation(forAuxiliaryDataType: &kind), let kind else { return nil }
+                CGImageDestinationAddAuxiliaryDataInfo(target, kind, extra as CFDictionary)
+            }
+            return CGImageDestinationFinalize(target) ? out as Data : nil
+        }
+        /// 보이는 방향으로 세운 그림의 화소. 자리는 0~1
+        func look(_ data: Data) -> (size: CGSize, red: (Double, Double) -> Bool, rough: (Double, Double) -> Double)? {
+            guard let image = UIImage(data: data), let buffer = Pixels.buffer(from: image, longest: 1600) else { return nil }
+            let w = CVPixelBufferGetWidth(buffer), h = CVPixelBufferGetHeight(buffer), row = CVPixelBufferGetBytesPerRow(buffer)
+            CVPixelBufferLockBaseAddress(buffer, .readOnly)
+            defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+            let all = Data(bytes: CVPixelBufferGetBaseAddress(buffer)!, count: row * h)
+            func at(_ x: Int, _ y: Int, _ k: Int) -> Double { Double(all[min(h - 1, max(0, y)) * row + min(w - 1, max(0, x)) * 4 + k]) }
+            return (image.size,
+                    { u, v in at(Int(u * Double(w)), Int(v * Double(h)), 2) > 170 && at(Int(u * Double(w)), Int(v * Double(h)), 1) < 90 },
+                    { u, v in // 이웃한 화소의 차이. 흐리면 작아진다
+                        var sum = 0.0
+                        for i in -20..<20 { for j in -20..<20 {
+                            let x = Int(u * Double(w)) + i, y = Int(v * Double(h)) + j
+                            sum += abs(at(x, y, 1) - at(x + 1, y, 1)) + abs(at(x, y, 1) - at(x, y + 1, 1))
+                        } }
+                        return sum / 1600
+                    })
+        }
+        // 방향 6은 오른쪽으로 90°, 3은 180° 돌려 보이는 사진. 빨간 구석이 어디에 보여야 하는지
+        let corners: [Int: (Double, Double)] = [1: (0.05, 0.05), 6: (0.95, 0.05), 3: (0.95, 0.95), 8: (0.05, 0.95)]
+        for (turn, corner) in corners.sorted(by: { $0.key < $1.key }) {
+            guard let plain = photo(turn, depth: false), let wide = look(Develop.finish(plain, ratio: .wide, blur: false).data),
+                  let square = look(Develop.finish(plain, ratio: .square, blur: false).data) else { log(false, "비율 자르기 \(turn)"); continue }
+            let long = max(wide.size.width, wide.size.height) / min(wide.size.width, wide.size.height)
+            log(Develop.finish(plain, ratio: .normal, blur: false).data == plain, "4:3은 카메라가 준 사진 그대로")
+            log(abs(long - 16 / 9) < 0.01 && square.size.width == square.size.height && wide.red(corner.0, corner.1) && square.red(corner.0, corner.1)
+                && (wide.size.width > wide.size.height) == (turn == 1 || turn == 3), "비율 자르기, 방향 \(turn): \(wide.size) \(square.size)")
+            guard let deep = photo(turn, depth: true) else { log(false, "깊이 사진 만들기"); continue }
+            let made = Develop.finish(deep, ratio: .normal, blur: true)
+            guard let before = look(deep), let after = look(made.data) else { log(false, "배경 흐림 열기"); continue }
+            print("CHECK 배경 흐림 방향 \(turn) 됨 \(made.blurred) 크기 \(before.size)→\(after.size) 바탕 \(before.rough(0.5, 0.9))→\(after.rough(0.5, 0.9)) 가운데 \(before.rough(0.5, 0.5))→\(after.rough(0.5, 0.5))")
+            log(made.blurred && after.size == before.size && after.red(corner.0, corner.1), "배경을 흐려도 크기와 방향이 그대로 \(turn)")
+            log(after.rough(0.5, 0.9) < before.rough(0.5, 0.9) * 0.7 && after.rough(0.5, 0.5) > before.rough(0.5, 0.5) * 0.7, "바탕만 흐려지고 가운데는 또렷함 \(turn)")
+        }
+        let flat = photo(1, depth: false) ?? Data()
+        log(Develop.finish(flat, ratio: .normal, blur: true).data == flat, "깊이가 없으면 보통 사진 그대로")
+    }
+
+    /// 연속 촬영한 사진이 모두 앱에 남고, 끝난 뒤 사진 앱에도 모두 저장되는지 본다
+    private static func burst(_ screen: CameraController, _ image: UIImage) {
+        for _ in 0..<5 { screen.keepBurst(image.jpegData(compressionQuality: 0.9) ?? Data()) }
+        log(AlbumStore().shots.count == 5 && AlbumStore().shots.allSatisfy { !$0.saved }, "연속 촬영 5장을 앱에 보관")
+        screen.finishBurst()
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
-            let turned = screen.view.bounds.width > screen.view.bounds.height
-            print("CHECK 회전", turned ? "됨" : "안 됨 (가상 아이폰). 크기만 바꿔 배치를 본다", screen.view.bounds.size, screen.view.window?.safeAreaInsets ?? .zero)
-            if !turned { screen.view.frame = CGRect(x: 0, y: 0, width: 874, height: 402) }
-            screen.view.setNeedsLayout()
-            sizes(screen.view, "가로")
-            then()
+            let kept = AlbumStore()
+            log(kept.shots.count == 5 && kept.shots.allSatisfy { $0.saved && kept.linked($0) }, "연속 촬영을 사진 앱에 한 번에 저장")
+            kept.removeAll()
+            finish()
         }
     }
 

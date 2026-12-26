@@ -20,7 +20,9 @@ final class CameraController: UIViewController {
     private let thumb = UIButton(type: .custom)
     private let count = PillLabel()
     private let flip = UIButton.round("arrow.triangle.2.circlepath", "앞뒤 카메라 전환", size: 48)
-    private let guideButton = UIButton.round("grid", "구도 안내", size: 40)
+    private let settings = QuickMenu()
+    private let overlay = PassView() // 안내 문구와 구도 그림. 폰을 돌리면 이것만 돈다
+    private let burstLabel = PillLabel()
     private let pick = UIButton.round("photo.on.rectangle", "사진 고르기", size: 40)
     private let wipe = UIButton(type: .custom)
     private let example = ExampleView()
@@ -28,13 +30,15 @@ final class CameraController: UIViewController {
     private let sceneMenu = SceneMenu()
 
     private var zoom: CGFloat = 1
-    private var low: CGFloat = 1 // 가장 넓은 배율
+    private var range: ClosedRange<CGFloat> = 1...1 // 쓸 수 있는 배율
+    private(set) var angle = 0 // 안내를 돌린 각도
+    private var turned = 0 // 화면에 반영한 각도
     private var pinchStart: CGFloat = 1
     private var dragStart: (y: CGFloat, bias: Float)?
-    private var guiding = true
+    private var guiding: Bool { settings.choice.guide }
     private var showingAlbum = false
 
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
 
     override func viewDidLoad() {
@@ -50,13 +54,20 @@ final class CameraController: UIViewController {
         camera.start(frames: guide, on: guide.queue)
     }
 
-    #if DEBUG
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        lockUpright()
+        #if DEBUG
         if SelfCheck.deleteWanted { return SelfCheck.deleting(on: self) }
         if SelfCheck.wanted, presentedViewController == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { SelfCheck.run(on: self) } }
+        #endif
     }
-    #endif
+
+    /// 카메라 화면은 세로로 고정한다. 앨범을 열 때만 풀어 준다
+    private func lockUpright() {
+        AppDelegate.upright = true
+        view.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+    }
 
     // MARK: 배치
 
@@ -68,8 +79,9 @@ final class CameraController: UIViewController {
         flash.backgroundColor = .black
         flash.alpha = 0
         flash.isUserInteractionEnabled = false
-        for item in [drawing, focusBox, flash, message, zoomBar, wipe, example] as [UIView] { stage.addSubview(item) }
-        for item in [stage, modeBar, thumb, shutter, flip, guideButton, sceneMenu, lockLabel, pick, count] as [UIView] { view.addSubview(item) }
+        for item in [drawing, message, example] as [UIView] { overlay.addSubview(item) }
+        for item in [focusBox, flash, wipe, overlay, zoomBar] as [UIView] { stage.addSubview(item) }
+        for item in [stage, modeBar, thumb, shutter, flip, settings, sceneMenu, lockLabel, burstLabel, pick, count] as [UIView] { view.addSubview(item) }
 
         thumb.frame.size = CGSize(width: 48, height: 48)
         thumb.backgroundColor = UIColor(white: 0.17, alpha: 1)
@@ -88,51 +100,47 @@ final class CameraController: UIViewController {
         lockLabel.backgroundColor = .guideYellow
         lockLabel.textColor = .black
         lockLabel.isHidden = true
+        burstLabel.font = .monospacedDigitSystemFont(ofSize: 22, weight: .bold)
+        burstLabel.backgroundColor = .guideYellow
+        burstLabel.textColor = .black
+        burstLabel.isHidden = true
+        burstLabel.isUserInteractionEnabled = false
 
         wipe.setTitle("표시 지우기", for: .normal)
         wipe.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
         wipe.backgroundColor = UIColor.black.withAlphaComponent(0.6)
         wipe.layer.cornerRadius = 16
         wipe.isHidden = true
-        guideButton.tintColor = .guideYellow
+        guide.setGrid(settings.choice.grid)
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let size = view.bounds.size, safe = view.window?.safeAreaInsets ?? view.safeAreaInsets
-        var panel: CGRect // 촬영 버튼이 놓이는 곳
-        if size.width < size.height {
-            let height = size.width * 4 / 3
-            let top = min(safe.top + 48, max(0, size.height - height - 170))
-            stage.frame = CGRect(x: 0, y: top, width: size.width, height: height)
-            guideButton.center = CGPoint(x: 34, y: top - 24)
-            pick.center = CGPoint(x: size.width - 34, y: top - 24)
-            place(sceneMenu, CGPoint(x: size.width / 2, y: top - 24), width: size.width - 124)
-            place(lockLabel, CGPoint(x: size.width / 2, y: top + 64))
-            let end = size.height - max(safe.bottom, 8)
-            panel = CGRect(x: 0, y: stage.frame.maxY, width: size.width, height: end - stage.frame.maxY)
-            modeBar.frame = CGRect(x: 0, y: panel.minY + 4, width: panel.width, height: 40)
-            panel = panel.inset(by: UIEdgeInsets(top: 44, left: 0, bottom: 0, right: 0))
-        } else {
-            let width = min(size.height * 4 / 3, size.width - safe.left - safe.right - 190)
-            stage.frame = CGRect(x: safe.left, y: (size.height - width * 3 / 4) / 2, width: width, height: width * 3 / 4)
-            panel = CGRect(x: stage.frame.maxX, y: 0, width: size.width - safe.right - stage.frame.maxX, height: size.height)
-            guideButton.center = CGPoint(x: panel.minX + 34, y: 36)
-            pick.center = CGPoint(x: panel.maxX - 34, y: 36)
-            place(sceneMenu, CGPoint(x: panel.midX, y: 84), width: panel.width - 16)
-            place(lockLabel, CGPoint(x: panel.midX, y: 124))
-            modeBar.frame = CGRect(x: panel.minX, y: size.height - 64, width: panel.width, height: 40)
-        }
+        // 이 화면은 늘 세로다. 폰을 돌리면 안내만 돈다 (turn)
+        let size = CGSize(width: min(view.bounds.width, view.bounds.height), height: max(view.bounds.width, view.bounds.height))
+        let safe = view.window?.safeAreaInsets ?? view.safeAreaInsets
+        // 버튼 자리는 4:3을 기준으로 잡아 비율을 바꿔도 움직이지 않는다
+        let height = size.width * 4 / 3
+        let top = min(safe.top + 48, max(0, size.height - height - 170))
+        let room = CGRect(x: 0, y: top, width: size.width, height: height)
+        stage.frame = settings.choice.ratio.box(in: room.size).offsetBy(dx: 0, dy: top)
+        settings.center = CGPoint(x: 34, y: top - 24)
+        pick.center = CGPoint(x: size.width - 34, y: top - 24)
+        place(sceneMenu, CGPoint(x: size.width / 2, y: top - 24), width: size.width - 124)
+        place(lockLabel, CGPoint(x: size.width / 2, y: top + 64))
+        place(burstLabel, CGPoint(x: size.width / 2, y: top + 104))
+        let end = size.height - max(safe.bottom, 8)
+        modeBar.frame = CGRect(x: 0, y: room.maxY + 4, width: size.width, height: 40)
+        let panel = CGRect(x: 0, y: room.maxY + 44, width: size.width, height: end - room.maxY - 44) // 촬영 버튼이 놓이는 곳
         let gap = min(panel.width * 0.34, 135)
         shutter.center = CGPoint(x: panel.midX, y: panel.midY)
         thumb.center = CGPoint(x: panel.midX - gap, y: panel.midY)
         flip.center = CGPoint(x: panel.midX + gap, y: panel.midY)
         place(count, CGPoint(x: thumb.frame.maxX, y: thumb.frame.minY))
 
-        drawing.frame = stage.bounds
         flash.frame = stage.bounds
         layoutStage()
-        if !showingAlbum { guide.setSize(stage.bounds.size) }
+        tellSize()
     }
 
     private func place(_ item: UIView, _ center: CGPoint, width: CGFloat = 220) {
@@ -143,21 +151,41 @@ final class CameraController: UIViewController {
 
     private func layoutStage() {
         let area = stage.bounds
-        let text = message.systemLayoutSizeFitting(
-            CGSize(width: area.width - 32, height: 0),
-            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
-        // 안내 문구는 줌 버튼 바로 위에 놓는다
-        message.frame = CGRect(x: 16, y: area.height - 64 - text.height, width: area.width - 32, height: text.height)
         let bar = zoomBar.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-        example.place(in: area)
         zoomBar.frame = CGRect(x: (area.width - bar.width) / 2, y: area.height - 56, width: bar.width, height: 46)
         wipe.frame = CGRect(x: (area.width - 104) / 2, y: 12, width: 104, height: 32)
+
+        // 안내는 폰을 든 방향에 맞춰 통째로 돌린다. 가로면 가로와 세로가 바뀐다
+        let size = angle % 180 == 0 ? area.size : CGSize(width: area.height, height: area.width)
+        if overlay.bounds.size != size || overlay.center != CGPoint(x: area.midX, y: area.midY) || turned != angle {
+            turned = angle
+            overlay.bounds.size = size
+            overlay.center = CGPoint(x: area.midX, y: area.midY)
+            overlay.transform = CGAffineTransform(rotationAngle: CGFloat(angle) * .pi / 180)
+            drawing.frame = overlay.bounds
+        }
+        // 안내 문구와 예시는 줌 버튼 줄을 피해 놓는다
+        let free = overlay.convert(area.inset(by: UIEdgeInsets(top: 0, left: 0, bottom: 64, right: 0)), from: stage)
+        let rest: CGFloat = angle == 0 ? 0 : angle == 180 ? 52 : 12 // 거꾸로 들면 '표시 지우기' 버튼을 피한다
+        let text = message.systemLayoutSizeFitting(
+            CGSize(width: free.width - 32, height: 0),
+            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
+        message.frame = CGRect(x: free.minX + 16, y: free.maxY - text.height - rest, width: free.width - 32, height: text.height)
+        example.place(in: free)
     }
 
-    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
-        super.viewWillTransition(to: size, with: coordinator)
-        drawing.shapes = []
-        release()
+    /// 폰을 돌리면 버튼은 그대로 두고 안내 문구와 구도 그림만 돌린다
+    func turn(to next: Int) {
+        guard next != angle else { return }
+        drawing.shapes = [] // 돌기 전 방향으로 그린 선은 지운다
+        angle = next
+        UIView.animate(withDuration: 0.3) { self.layoutStage() }
+        tellSize()
+    }
+
+    private func tellSize() {
+        guard !showingAlbum else { return }
+        guide.setView(overlay.bounds.size, turn: angle, ratio: settings.choice.ratio)
     }
 
     // MARK: 연결
@@ -175,9 +203,9 @@ final class CameraController: UIViewController {
         camera.onZoom = { [weak self] zoom, range in
             guard let self else { return }
             self.zoom = zoom
-            self.zoomBar.update(zoom: zoom, low: range.lowerBound)
-            self.low = range.lowerBound
-            self.guide.setZoom(zoom, low: self.low, moving: self.pinching)
+            self.range = range
+            self.zoomBar.update(zoom: zoom, range: range)
+            self.guide.setZoom(zoom, range: range, moving: self.pinching)
             self.layoutStage()
         }
         camera.onSceneMoved = { [weak self] in
@@ -189,13 +217,29 @@ final class CameraController: UIViewController {
             self.flash.alpha = 1
             UIView.animate(withDuration: 0.25) { self.flash.alpha = 0 }
         }
-        camera.onPhoto = { [weak self] data in
+        camera.onPhoto = { [weak self] shot in
             guard let self else { return }
+            if shot.burst { return self.keepBurst(shot.data) }
             self.shotCount += 1
-            self.guide.shot()
-            self.guide.checkShot(data, number: self.shotCount)
-            self.keep(data)
+            self.guide.checkShot(shot.source, number: self.shotCount)
+            self.keep(shot.data)
+            if shot.portrait, !shot.blurred {
+                self.message.brief("배경을 흐리지 못해 보통 사진으로 저장했어요", "사람과 1~2m쯤 떨어져 다시 찍어보세요", seconds: 4)
+            }
         }
+        camera.onBurst = { [weak self] count in
+            guard let self else { return }
+            self.burstLabel.text = "\(count)"
+            self.burstLabel.isHidden = false
+            self.view.setNeedsLayout()
+        }
+        camera.onBurstEnd = { [weak self] in self?.finishBurst() }
+        camera.onTurn = { [weak self] in self?.turn(to: $0) }
+        camera.onNoPortrait = { [weak self] in
+            self?.settings.set { $0.portrait = false }
+            self?.message.brief("이 카메라로는 인물사진을 찍을 수 없어요", "보통 사진으로 돌아갔어요", seconds: 3)
+        }
+        settings.onChange = { [weak self] now, before in self?.apply(now, before) }
         camera.onFail = { [weak self] title, detail in self?.message.brief(title, detail, seconds: 6) }
 
         zoomBar.onPick = { [weak self] value in self?.camera.zoom(to: value, smooth: true) }
@@ -208,11 +252,16 @@ final class CameraController: UIViewController {
         example.onPick = { [weak self] scene, mode in self?.choose(scene, mode) }
         modeBar.onPick = { [weak self] key in self?.guide.mode(key) }
         shutter.addAction(UIAction { [weak self] _ in self?.shoot() }, for: .touchUpInside)
+        let burst = UILongPressGestureRecognizer(target: self, action: #selector(bursted))
+        burst.minimumPressDuration = Config.burstDelay
+        shutter.addGestureRecognizer(burst)
         flip.addAction(UIAction { [weak self] _ in
-            self?.release()
-            self?.camera.flip()
+            guard let self else { return }
+            // 셀카 구도는 앞 카메라에서, 나머지는 뒤 카메라에서 쓴다. 안 맞는 구도를 골라 두었으면 자동으로 되돌린다
+            let selfie = self.sceneMenu.scene == "selfie", toFront = self.camera.position == .back
+            if !self.sceneMenu.scene.isEmpty, selfie != toFront { self.choose("", "auto") }
+            self.flipCamera()
         }, for: .touchUpInside)
-        guideButton.addAction(UIAction { [weak self] _ in self?.toggleGuide() }, for: .touchUpInside)
         wipe.addAction(UIAction { [weak self] _ in self?.guide.wipe() }, for: .touchUpInside)
         thumb.addAction(UIAction { [weak self] _ in self?.openAlbum() }, for: .touchUpInside)
         pick.addAction(UIAction { [weak self] _ in self?.pickPhoto() }, for: .touchUpInside)
@@ -223,14 +272,20 @@ final class CameraController: UIViewController {
         sceneMenu.update(scene: scene, mode: mode)
         picking = Date() // 바로 앞 화면의 늦은 답이 메뉴를 되돌리지 않게 한다
         guide.pick(scene, mode)
-        if !guiding { toggleGuide() }
+        if !guiding { settings.set { $0.guide = true } }
+        if scene == "selfie", camera.position == .back { flipCamera() }
+    }
+
+    private func flipCamera() {
+        release()
+        camera.flip()
     }
 
     private var scene = "free"
     private var picking = Date.distantPast
     private var shotCount = 0
     private var pinching = false {
-        didSet { if pinching != oldValue { guide.setZoom(zoom, low: low, moving: pinching) } }
+        didSet { if pinching != oldValue { guide.setZoom(zoom, range: range, moving: pinching) } }
     }
 
     private func show(_ advice: Brain.Advice) {
@@ -249,14 +304,29 @@ final class CameraController: UIViewController {
         layoutStage()
     }
 
-    private func toggleGuide() {
-        guiding.toggle()
-        guide.setOn(guiding)
-        guideButton.tintColor = guiding ? .guideYellow : .white
-        modeBar.isHidden = !guiding
-        if !guiding {
-            example.close()
-            example.isHidden = true
+    /// 왼쪽 위 설정 메뉴에서 바꾼 것을 적용한다
+    private func apply(_ now: QuickMenu.Choice, _ before: QuickMenu.Choice) {
+        if now.grid != before.grid { guide.setGrid(now.grid) }
+        if now.guide != before.guide {
+            guide.setOn(now.guide)
+            modeBar.isHidden = !now.guide
+            if !now.guide {
+                example.close()
+                example.isHidden = true
+            }
+        }
+        if now.flash != before.flash, now.flash != .off, !camera.canFlash(now.flash) {
+            message.brief("이 카메라에서는 플래시가 켜지지 않아요", "뒤 카메라로 바꾸면 쓸 수 있어요")
+        }
+        if now.ratio != before.ratio {
+            release()
+            drawing.shapes = []
+            view.setNeedsLayout()
+        }
+        if now.portrait != before.portrait {
+            release()
+            camera.setPortrait(now.portrait)
+            if now.portrait { message.brief("인물사진", "찍은 뒤에 배경이 흐려져요. 사람과 1~2m쯤 떨어지세요", seconds: 3) }
         }
     }
 
@@ -264,8 +334,39 @@ final class CameraController: UIViewController {
 
     private func shoot() {
         guard !showingAlbum, presentedViewController == nil else { return }
-        camera.shoot()
+        camera.shoot(flash: settings.choice.flash, ratio: settings.choice.ratio)
     }
+
+    /// 촬영 버튼을 꾹 누르고 있는 동안 이어서 찍는다
+    @objc private func bursted(_ gesture: UILongPressGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            guard !showingAlbum, presentedViewController == nil else { return }
+            camera.startBurst(ratio: settings.choice.ratio)
+        case .ended, .cancelled, .failed: camera.stopBurst()
+        default: break
+        }
+    }
+
+    /// 연속 촬영은 앱에 먼저 모두 보관하고, 손을 뗀 뒤 사진 앱에 한 번에 저장한다
+    func keepBurst(_ data: Data) {
+        guard album.add(data, scene: scene), let shot = album.shots.first else { return }
+        burst.append(shot)
+        lastBurst = data
+    }
+    func finishBurst() {
+        burstLabel.isHidden = true
+        let list = burst
+        burst = []
+        guard !list.isEmpty else { return message.brief("사진을 찍지 못했어요", "다시 한 번 눌러주세요") }
+        message.brief("\(list.count)장을 이어서 찍었어요")
+        shotCount += 1
+        if let lastBurst { guide.checkShot(lastBurst, number: shotCount) }
+        lastBurst = nil
+        save(list)
+    }
+    private var burst: [AlbumStore.Shot] = []
+    private var lastBurst: Data?
 
     /// 카메라 컨트롤 버튼과 음량 버튼으로도 찍는다
     private func addShootButtons() {
@@ -281,7 +382,10 @@ final class CameraController: UIViewController {
             message.brief("사진을 보관하지 못했어요", "저장 공간이 남아 있는지 확인해주세요")
             return
         }
-        album.save([shot]) { [weak self] ok in
+        save([shot])
+    }
+    private func save(_ list: [AlbumStore.Shot]) {
+        album.save(list) { [weak self] ok in
             guard let self else { return }
             self.refreshCount()
             guard !ok, !self.toldSaveFail, !self.showingAlbum else { return }
@@ -308,9 +412,9 @@ final class CameraController: UIViewController {
     }
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
-        let point = gesture.location(in: stage)
+        let point = gesture.location(in: stage), spot = gesture.location(in: overlay)
         aim(point, lock: false)
-        guide.tap(CGPoint(x: point.x / stage.bounds.width, y: point.y / stage.bounds.height))
+        guide.tap(CGPoint(x: spot.x / overlay.bounds.width, y: spot.y / overlay.bounds.height))
     }
 
     /// 꾹 누르면 고정, 누른 채 위아래로 밀면 밝기 조절
@@ -392,18 +496,21 @@ final class CameraController: UIViewController {
     private func present(_ screen: AlbumController) {
         showingAlbum = true
         release()
+        camera.stopBurst()
         camera.pause()
         guide.watchTilt(false)
         screen.onClose = { [weak self] in
             guard let self else { return }
             self.showingAlbum = false
+            self.lockUpright()
             self.drawing.shapes = []
-            self.guide.beginLive(size: self.stage.bounds.size)
+            self.guide.beginLive(size: self.overlay.bounds.size)
             self.camera.resume()
             self.guide.watchTilt(true)
             self.refreshThumb()
         }
         screen.modalPresentationStyle = .fullScreen
+        AppDelegate.upright = false // 앨범은 폰을 따라 돈다
         present(screen, animated: true)
     }
 

@@ -22,6 +22,24 @@ enum Pixels {
         return done ? (out, width, height) : nil
     }
 
+    /// 화면에 보이는 비율대로 가운데만 잘라 낸다
+    static func crop(_ buffer: CVPixelBuffer, _ ratio: Ratio) -> CVPixelBuffer? {
+        let box = ratio.box(in: CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer)))
+        guard let out = make(Int(box.width), Int(box.height)) else { return nil }
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        CVPixelBufferLockBaseAddress(out, [])
+        defer {
+            CVPixelBufferUnlockBaseAddress(out, [])
+            CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
+        }
+        guard let from = CVPixelBufferGetBaseAddress(buffer), let to = CVPixelBufferGetBaseAddress(out) else { return nil }
+        let step = CVPixelBufferGetBytesPerRow(buffer), next = CVPixelBufferGetBytesPerRow(out)
+        for y in 0..<Int(box.height) {
+            memcpy(to + y * next, from + (y + Int(box.minY)) * step + Int(box.minX) * 4, Int(box.width) * 4)
+        }
+        return out
+    }
+
     /// 물건 인식 모델에 넣을 정사각형 그림
     static func square(_ buffer: CVPixelBuffer, side: Int) -> CVPixelBuffer? {
         guard let out = make(side, side) else { return nil }

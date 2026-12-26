@@ -47,7 +47,9 @@ final class Brain {
     struct Look: Encodable {
         var now = 0.0, ar = 0.75, W = 300.0, H = 400.0, zoom = 1.0
         var low = 1.0 // 가장 넓게 볼 수 있는 배율
+        var high = 10.0 // 가장 크게 확대할 수 있는 배율
         var zooming = false, guide = true, poseDone = false
+        var front = false, grid = true // 앞 카메라인지, 격자를 보일지
         var pose: [[Double]]?
         var things: [[Double]]?
         var city: [Int]?
@@ -83,7 +85,6 @@ final class Brain {
     func mode(_ key: String) { _ = brain.invokeMethod("mode", withArguments: [key]) }
     func menu() -> [Scene] { read(brain.invokeMethod("menu", withArguments: [])) ?? [] }
     func pick(_ scene: String, _ mode: String) { _ = brain.invokeMethod("pick", withArguments: [scene, mode]) }
-    func shot() { _ = brain.invokeMethod("shot", withArguments: []) }
     func zoomed(_ k: Double) { _ = brain.invokeMethod("zoomed", withArguments: [k]) }
     func turned() { _ = brain.invokeMethod("turned", withArguments: []) }
 

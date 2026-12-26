@@ -97,3 +97,10 @@ test('안내를 꺼도 격자가 켜져 있으면 보통 격자를 그린다', (
   assert.deepEqual(texts(o), []);
   assert.deepEqual(run({ guide: false, grid: false }).draw, []);
 });
+test('더 확대할 수 없는 인물사진에서는 확대하라고 하지 않는다', () => {
+  const at = (high, zoom) => run({ high, zoom, low: 1, before: () => B.pick('free', 'close') });
+  assert.equal(at(10, 1).zoom, 2);
+  assert.equal(at(1, 1).zoom, 0);
+  assert.doesNotMatch(at(1, 1).text, /확대/);
+  B.pick('', '');
+});

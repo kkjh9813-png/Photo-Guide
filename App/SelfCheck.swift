@@ -41,9 +41,17 @@ enum SelfCheck {
 
     /// 가로로 돌려 배치를 본다
     private static func turn(_ screen: CameraController, then: @escaping () -> Void) {
-        screen.view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { print("CHECK 회전 오류", $0) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            log(screen.view.bounds.width > screen.view.bounds.height, "가로로 돌아감 \(screen.view.bounds.size)")
+        print("CHECK 지원 방향", Bundle.main.infoDictionary?["UISupportedInterfaceOrientations"] ?? "없음",
+              screen.view.window?.rootViewController?.supportedInterfaceOrientations.rawValue ?? 0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            screen.view.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            screen.view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { print("CHECK 회전 오류", $0) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            let turned = screen.view.bounds.width > screen.view.bounds.height
+            print("CHECK 회전", turned ? "됨" : "안 됨 (가상 아이폰). 크기만 바꿔 배치를 본다", screen.view.bounds.size, screen.view.window?.safeAreaInsets ?? .zero)
+            if !turned { screen.view.frame = CGRect(x: 0, y: 0, width: 874, height: 402) }
+            screen.view.setNeedsLayout()
             sizes(screen.view, "가로")
             then()
         }

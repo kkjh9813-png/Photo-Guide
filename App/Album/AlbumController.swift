@@ -150,7 +150,7 @@ final class AlbumController: UIViewController {
         if let shot { add("저장", main: true) { $0.album.now(shot).saved ? $0.saveAgain(shot) : $0.save([shot]) } }
         if many { add("모두 저장") { $0.save($0.album.shots.filter { !$0.saved }) } }
         add("Claude에 묻기", main: shot == nil) { $0.ask() }
-        if shot != nil { add("삭제") { $0.confirm("이 사진을 지울까요?", "삭제", [shot]) } }
+        if let shot { add("삭제") { $0.confirm("이 사진을 지울까요?", "삭제", [shot]) } }
         if many { add("모두 삭제") { $0.confirm("앱에 있는 사진을 모두 지울까요?", "모두 삭제", $0.album.shots) } }
     }
 

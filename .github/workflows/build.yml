@@ -1,68 +1,19 @@
-# 클라우드 맥에서 아이폰 설치 파일(IPA)을 만든다. 서명은 하지 않고, 설치할 때 Sideloadly가 한다
-name: Build iPhone app
-on:
-  push:
-  workflow_dispatch:
+name: probe
+on: push
 permissions:
   contents: read
-concurrency:
-  group: build
-  cancel-in-progress: true
 jobs:
-  build:
+  probe:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v5
-      - name: 구도 판단 코드 묶기와 검사
-        run: |
-          npx --yes esbuild@0.25.0 brain/main.js --bundle --format=iife --charset=utf8 --target=es2020 --outfile=App/Resources/brain.js
-          node --test tests/*.mjs
-      - name: Xcode 프로젝트 만들기
-        run: |
-          which xcodegen || brew install xcodegen
-          xcodegen generate
-      - name: 앱 빌드
-        run: |
-          set -o pipefail
-          xcodebuild -project PhotoGuide.xcodeproj -scheme PhotoGuide -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 \
-            || { grep -E "error:|BUILD FAILED" build.log | sort -u | head -60; tail -30 build.log; exit 1; }
-          grep -E "warning:.*App/" build.log | sort -u | head -30 || true
-      - name: 설치 파일 만들기
-        run: |
-          APP=build/Build/Products/Release-iphoneos/PhotoGuide.app
-          test -f "$APP/brain.js" && test -d "$APP/Things.mlmodelc"
-          mkdir Payload && cp -R "$APP" Payload/
-          zip -qry PhotoGuide.ipa Payload
-          ls -lh PhotoGuide.ipa
-          file "$APP/PhotoGuide"
-          for k in CFBundleIdentifier CFBundleDisplayName CFBundleVersion MinimumOSVersion DTSDKName NSCameraUsageDescription NSPhotoLibraryAddUsageDescription CFBundleIcons; do echo "$k = $(plutil -extract $k json -o - "$APP/Info.plist" 2>/dev/null || plutil -extract $k raw "$APP/Info.plist")"; done
-          ls "$APP"
-      - uses: actions/upload-artifact@v5
-        with:
-          name: PhotoGuide-ipa
-          path: PhotoGuide.ipa
-          retention-days: 30
-      - name: 가상 아이폰에서 켜 보기
-        run: |
-          set -o pipefail
-          xcodebuild -project PhotoGuide.xcodeproj -scheme PhotoGuide -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim \
-            CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep "error:" sim.log | sort -u; exit 1; }
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if x['name']=='iPhone 17']; print(d[-1]['udid'])")
-          xcrun simctl bootstatus "$ID" -b > /dev/null
-          xcrun simctl install "$ID" sim/Build/Products/Debug-iphonesimulator/PhotoGuide.app
-          xcrun simctl privacy "$ID" grant camera com.photoguide.camera || true
-          xcrun simctl privacy "$ID" grant photos-add com.photoguide.camera || true
-          (sleep 150; xcrun simctl terminate "$ID" com.photoguide.camera) > /dev/null 2>&1 &
-          xcrun simctl launch --console-pty "$ID" com.photoguide.camera -selfcheck "$PWD/tests/photos" > check.log 2>&1 || true
-          grep -E "CHECK|오류|못함|Fatal|error|crash|constraint" check.log | head -150
-          grep -q "CHECK DONE 실패 0개" check.log
-      - name: 맥에서 사람 인식 확인
-        continue-on-error: true
-        run: |
-          swiftc -swift-version 5 -D DEBUG App/Guide/Eyes.swift tests/mac/main.swift -o /tmp/eyes
-          /tmp/eyes tests/photos/astronaut.jpg tests/photos/cameraman.jpg
+      - run: |
+          mkdir p; A=https://raw.githubusercontent.com
+          for i in 01 05 06 07 08 09 10 11 13 14 15 16; do echo "$A/DepthAnything/Depth-Anything-V2/main/assets/examples/demo$i.jpg p/v2_$i.jpg"; done > l
+          for i in 1 2 3 4 11 12 13 16 19; do echo "$A/LiheYoung/Depth-Anything/main/assets/examples/demo$i.png p/v1_$i.png"; done >> l
+          for i in 01_HouseIndoor.jpg 02_Office.jpg 03_Traffic.jpg 04_BunnyCake.jpg 05_Mountain.jpg 06_MaitreyaBuddha.png 07_Breads.jpg 09_Restaurant.jpg 10_MedievalVillage.jpg; do echo "$A/microsoft/MoGe/main/example_images/$i p/m_$i"; done >> l
+          for i in china flower; do echo "$A/scikit-learn/scikit-learn/main/sklearn/datasets/images/$i.jpg p/s_$i.jpg"; done >> l
+          xargs -P 8 -L 1 sh -c 'curl -sfL "$0" -o "$1"' < l
+          cp tests/photos/*.jpg p/
+          swiftc -O probe.swift -o probe && ./probe p/*

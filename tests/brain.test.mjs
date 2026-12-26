@@ -29,7 +29,7 @@ function run({ pose = null, things = [], city = flat(180, 240), land = flat(120,
   for (let i = 0; i < n; i++) {
     if (mode && i === n - 15) B.mode(mode);
     const p = JSON.parse(B.plan());
-    const q = { now: start + i * 100, ar: 0.75, W: 402, H: 536, zoom, zooming: false, guide: true, poseDone: p.pose, down, roll, faces: p.face ? faces : undefined,
+    const q = { now: start + i * 100, ar: 0.75, W: 402, H: 536, zoom, zooming: false, guide: true, poseDone: p.pose, down, roll, faces: p.face || (p.pose && !pose) ? faces : undefined,
       pose: p.pose ? pose : undefined, things: p.things ? things : undefined, city: [180, 240], land: [120, 160] };
     out = JSON.parse(B.step(JSON.stringify(q), p.city ? city : null, p.land ? land : null));
   }
@@ -197,4 +197,10 @@ test('기울이기는 12도를 목표로 한다', () => {
   assert.match(snap('dutch', { pose, roll: -5 }).text, /시계 반대 방향으로 7°/);
   assert.equal(snap('dutch', { pose, roll: 12 }).ok, true);
   assert.equal(snap('dutch', { pose, roll: undefined }).ok, true); // 기울기를 모르면 위치만 본다
+});
+test('관절을 못 찾아도 얼굴이 크면 인물로 안내한다', () => {
+  const o = run({ faces: [[0.34, 0.14, 0.28, 0.21, 0.35, 0.29, 0]] });
+  assert.equal(o.scene, 'person');
+  assert.equal(o.example.key, 'person-thirds');
+  assert.notEqual(run({ faces: [[0.4, 0.4, 0.05, 0.04, 0.3, 0.3, 0]] }).scene, 'person'); // 멀리 있는 작은 얼굴
 });

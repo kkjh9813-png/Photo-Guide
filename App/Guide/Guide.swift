@@ -166,7 +166,8 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             q.pose = eyes.body(buffer)
         }
         if plan.things { q.things = eyes.things(buffer) }
-        if plan.face { q.faces = eyes.faces(buffer, blink: false) }
+        // 관절을 못 찾았으면 얼굴이라도 찾아 본다
+        if plan.face || (plan.pose && q.pose == nil) { q.faces = eyes.faces(buffer, blink: false) }
         if plan.light, let now = light?() {
             q.iso = now.iso
             q.shutter = now.shutter

@@ -26,10 +26,22 @@ enum SelfCheck {
             sizes(page.view, "앨범")
             log(texts(page.view).contains { $0.contains("좋아요") || $0.contains("맞아요") || $0.contains("눌러") }, "앨범 안내: \(texts(page.view))")
             page.dismiss(animated: false)
+            turn(screen) {
             album.removeAll()
             log(album.shots.isEmpty, "사진 모두 삭제")
             _ = image
             finish()
+            }
+        }
+    }
+
+    /// 가로로 돌려 배치를 본다
+    private static func turn(_ screen: CameraController, then: @escaping () -> Void) {
+        screen.view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { print("CHECK 회전 오류", $0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            log(screen.view.bounds.width > screen.view.bounds.height, "가로로 돌아감 \(screen.view.bounds.size)")
+            sizes(screen.view, "가로")
+            then()
         }
     }
 
@@ -82,6 +94,20 @@ enum SelfCheck {
             print("CHECK PHOTO", name, "얼굴", faces.map { $0.map { String(format: "%.2f", $0) }.joined(separator: " ") })
             guard let small = Pixels.small(buffer, area: Config.landPixels), let sharp = Pixels.small(buffer, area: Config.checkPixels) else { continue }
             let notes = brain.check(sharp: sharp, small: small, faces: faces).map(\.key)
+            if let city = Pixels.small(buffer, area: Config.cityPixels) {
+                brain.begin(view: "still", scene: "")
+                _ = brain.plan()
+                var look = Brain.Look()
+                look.ar = Double(CVPixelBufferGetWidth(buffer)) / Double(CVPixelBufferGetHeight(buffer))
+                look.poseDone = true
+                look.pose = body
+                look.faces = faces
+                look.things = things
+                look.city = [city.width, city.height]
+                look.land = [small.width, small.height]
+                let advice = brain.step(look, city: city.data, land: small.data)
+                log(advice?.scene == (name == "astronaut" ? "person" : "cafe"), "\(name) 장면: \(advice?.scene ?? "-") / \(advice?.text ?? "-")")
+            }
             print("CHECK PHOTO", name, "찍은 뒤 확인", notes)
             if name == "astronaut" { log(faces.count == 1 && !notes.contains("eyes"), "사람 얼굴을 찾고 뜬 눈을 감았다고 하지 않음") }
             if name == "coffee" { log(things.contains { $0[5] == 0 && $0[4] > 0.4 }, "커피잔을 찾음") }

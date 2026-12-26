@@ -3,6 +3,20 @@
 const TO = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 const SURE = 0.3;
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+// 가까운 상반신은 관절을 못 찾을 때가 있다. 그때는 얼굴 위치로 어림한다
+export function fromFace(faces) {
+  const f = [...(faces || [])].sort((a, b) => b[2] * b[3] - a[2] * a[3])[0];
+  if (!f || f[2] < 0.1) return null;
+  const [x, y, w, h] = f,
+    c = x + w / 2,
+    at = (dx, dy) => [c + dx * w, y + dy * h, 0.9],
+    none = [0, 1, 0];
+  const low = (p) => (p[1] < 1 ? p : none);
+  return [
+    at(0, 0.62), at(0.22, 0.4), at(-0.22, 0.4), at(0.52, 0.45), at(-0.52, 0.45), low(at(1, 1.55)), low(at(-1, 1.55)),
+    ...Array(10).fill(none), low(at(0, 1.4)),
+  ];
+}
 export function toLandmarks(J, ar) {
   if (!J) return null;
   const P = J.map(([x, y, c]) => (c >= SURE ? { x, y, visibility: 1 } : null)),

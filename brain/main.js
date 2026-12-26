@@ -4,7 +4,7 @@ import { TEXT_HOLD_MS } from './config.js';
 import { SCENES } from './guide/index.js';
 import { read } from './detect/lines.js';
 import { readThings } from './detect/things.js';
-import { toLandmarks } from './detect/body.js';
+import { toLandmarks, fromFace } from './detect/body.js';
 import { note, forget, nextProbe, choose, guess } from './detect/scene.js';
 import { look, forgetMotion } from './detect/look.js';
 import { overlay, arrow } from './draw.js';
@@ -151,7 +151,7 @@ globalThis.brain = {
     S.roll = q.roll ?? null;
     if (!S.guide) return answer(null, null);
     const got = {};
-    if (q.poseDone) note.pose((got.body = toLandmarks(q.pose, S.ar)));
+    if (q.poseDone) note.pose((got.body = toLandmarks(q.pose || fromFace(q.faces), S.ar)));
     if (q.faces) faces = q.faces;
     if (q.things) note.things((got.things = readThings(q.things)));
     if (city) got.city = read(city, q.city[0], q.city[1], true);

@@ -4,6 +4,7 @@ import UIKit
 final class MessageView: UIStackView {
     private let light = PillLabel(), main = PillLabel(), tip = PillLabel()
     private var holdUntil = Date.distantPast
+    var onChange: (() -> Void)? // 문구가 바뀌어 크기를 다시 재야 할 때
 
     init() {
         super.init(frame: .zero)
@@ -51,6 +52,7 @@ final class MessageView: UIStackView {
         main.textColor = ok ? .black : .white
         if main.isHidden != text.isEmpty { main.isHidden = text.isEmpty }
         if tip.isHidden != detail.isEmpty { tip.isHidden = detail.isEmpty }
+        onChange?()
     }
 }
 

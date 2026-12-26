@@ -68,6 +68,23 @@ enum SelfCheck {
             let notes = brain.check(sharp: sharp, small: land, faces: faces)
             print("CHECK NOTES", name, notes.map(\.text))
         }
+        // 실제 사진 (tests/photos)
+        let photos = ProcessInfo.processInfo.arguments.last ?? ""
+        for name in ["astronaut", "coffee"] {
+            guard let image = UIImage(contentsOfFile: photos + "/" + name + ".jpg"), let buffer = Pixels.buffer(from: image) else {
+                log(false, "사진 \(name) 열기: \(photos)")
+                continue
+            }
+            let things = eyes.things(buffer), body = eyes.body(buffer), faces = eyes.faces(buffer, blink: true)
+            print("CHECK PHOTO", name, "물건", things.prefix(4).map { $0.map { String(format: "%.3f", $0) }.joined(separator: " ") })
+            print("CHECK PHOTO", name, "관절", body?.map { String(format: "%.2f,%.2f,%.1f", $0[0], $0[1], $0[2]) }.joined(separator: " ") ?? "없음")
+            print("CHECK PHOTO", name, "얼굴", faces.map { $0.map { String(format: "%.2f", $0) }.joined(separator: " ") })
+            guard let small = Pixels.small(buffer, area: Config.landPixels), let sharp = Pixels.small(buffer, area: Config.checkPixels) else { continue }
+            let notes = brain.check(sharp: sharp, small: small, faces: faces).map(\.key)
+            print("CHECK PHOTO", name, "찍은 뒤 확인", notes)
+            if name == "astronaut" { log(faces.count == 1 && !notes.contains("eyes"), "사람 얼굴을 찾고 뜬 눈을 감았다고 하지 않음") }
+            if name == "coffee" { log(things.contains { $0[5] == 0 && $0[4] > 0.4 }, "커피잔을 찾음") }
+        }
         brain.begin(view: "live", scene: "")
         var live: Brain.Advice?
         if let image = UIImage(named: "cafe-center"), let buffer = Pixels.buffer(from: image, longest: 1200) {

@@ -57,6 +57,6 @@ jobs:
           xcrun simctl install "$ID" sim/Build/Products/Debug-iphonesimulator/PhotoGuide.app
           xcrun simctl privacy "$ID" grant camera com.photoguide.camera || true
           (sleep 150; xcrun simctl terminate "$ID" com.photoguide.camera) > /dev/null 2>&1 &
-          xcrun simctl launch --console-pty "$ID" com.photoguide.camera -selfcheck > check.log 2>&1 || true
+          xcrun simctl launch --console-pty "$ID" com.photoguide.camera -selfcheck "$PWD/tests/photos" > check.log 2>&1 || true
           grep -E "CHECK|오류|못함|Fatal|error|crash|constraint" check.log | head -150
           grep -q "CHECK DONE 실패 0개" check.log

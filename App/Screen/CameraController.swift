@@ -157,6 +157,7 @@ final class CameraController: UIViewController {
     // MARK: 연결
 
     private func connect() {
+        message.onChange = { [weak self] in self?.layoutStage() }
         guide.onLive = { [weak self] advice in self?.show(advice) }
         guide.light = { [weak camera = self.camera] in camera?.light() ?? (0, 0) }
         guide.onShotChecked = { [weak self] notes in

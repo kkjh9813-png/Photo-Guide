@@ -38,6 +38,7 @@ final class AlbumController: UIViewController {
         tools.spacing = 8
         for item in [picture, drawing, message, film, tools, back] as [UIView] { view.addSubview(item) }
         back.addAction(UIAction { [weak self] _ in self?.close() }, for: .touchUpInside)
+        message.onChange = { [weak self] in self?.view.setNeedsLayout() }
         guide.onStill = { [weak self] advice in
             self?.advice = advice
             self?.refresh()

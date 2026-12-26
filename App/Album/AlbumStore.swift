@@ -23,6 +23,7 @@ final class AlbumStore {
     }
 
     private(set) var shots: [Shot] = [] // 새 사진이 앞
+    private(set) var saving: Set<Int> = [] // 지금 사진 앱에 저장하는 중인 사진. 겹쳐 저장하지 않게 한다
     private let folder: URL
 
     init() {
@@ -37,7 +38,9 @@ final class AlbumStore {
         shots = names.compactMap(Shot.init(name:)).sorted { $0.id > $1.id }
     }
 
-    private func file(_ shot: Shot) -> URL { folder.appending(path: shot.name) }
+    /// 저장하면 파일 이름이 바뀌므로 번호로 지금 이름을 찾는다
+    private func file(_ shot: Shot) -> URL { folder.appending(path: now(shot).name) }
+    func now(_ shot: Shot) -> Shot { shots.first { $0.id == shot.id } ?? shot }
     func data(_ shot: Shot) -> Data? { try? Data(contentsOf: file(shot)) }
 
     func add(_ data: Data, scene: String) -> Bool {
@@ -72,9 +75,15 @@ final class AlbumStore {
     /// 사진 앱에 저장한다. 사진 앱을 읽는 권한은 요청하지 않는다
     func save(_ list: [Shot], done: @escaping (Bool) -> Void) {
         let files = list.map { file($0) }
+        saving.formUnion(list.map(\.id))
+        let finish = { (ok: Bool) in
+            if ok { self.markSaved(list) }
+            self.saving.subtract(list.map(\.id))
+            done(ok)
+        }
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
             guard status == .authorized || status == .limited else {
-                DispatchQueue.main.async { done(false) }
+                DispatchQueue.main.async { finish(false) }
                 return
             }
             PHPhotoLibrary.shared().performChanges({
@@ -82,10 +91,7 @@ final class AlbumStore {
                     PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: file, options: nil)
                 }
             }, completionHandler: { ok, _ in
-                DispatchQueue.main.async {
-                    if ok { self.markSaved(list) }
-                    done(ok)
-                }
+                DispatchQueue.main.async { finish(ok) }
             })
         }
     }
@@ -95,7 +101,7 @@ final class AlbumStore {
             guard let i = shots.firstIndex(where: { $0.id == shot.id }) else { continue }
             var next = shots[i]
             next.saved = true
-            if (try? FileManager.default.moveItem(at: file(shots[i]), to: file(next))) != nil { shots[i] = next }
+            if (try? FileManager.default.moveItem(at: file(shots[i]), to: folder.appending(path: next.name))) != nil { shots[i] = next }
         }
     }
 }

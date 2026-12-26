@@ -147,7 +147,7 @@ final class AlbumController: UIViewController {
     private func buildTools() {
         tools.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let many = outside == nil && album.shots.count > 1
-        if let shot { add("저장", main: true) { shot.saved ? $0.saveAgain(shot) : $0.save([shot]) } }
+        if let shot { add("저장", main: true) { $0.album.now(shot).saved ? $0.saveAgain(shot) : $0.save([shot]) } }
         if many { add("모두 저장") { $0.save($0.album.shots.filter { !$0.saved }) } }
         add("Claude에 묻기", main: shot == nil) { $0.ask() }
         if shot != nil { add("삭제") { $0.confirm("이 사진을 지울까요?", "삭제") { $0.removeOne() } } }
@@ -168,14 +168,11 @@ final class AlbumController: UIViewController {
 
     // MARK: 저장, 공유, 삭제
 
-    private var saving = false // 빠르게 두 번 눌러 겹쳐 저장하지 않게 한다
-    private func save(_ list: [AlbumStore.Shot]) {
-        guard !saving else { return }
-        guard !list.isEmpty else { return message.brief("이미 모두 저장했어요") }
-        saving = true
+    private func save(_ all: [AlbumStore.Shot]) {
+        let list = all.filter { !album.saving.contains($0.id) } // 저장하는 중인 사진은 겹쳐 저장하지 않는다
+        guard !list.isEmpty else { return message.brief(all.isEmpty ? "이미 모두 저장했어요" : "저장하는 중이에요") }
         album.save(list) { [weak self] ok in
             guard let self else { return }
-            self.saving = false
             if ok {
                 if let id = self.shot?.id { self.shot = self.album.shots.first { $0.id == id } }
                 self.buildFilm() // 저장하면 파일 이름이 바뀌므로 사진 줄도 새로 만든다

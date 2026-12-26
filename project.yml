@@ -36,7 +36,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: ko
         NSCameraUsageDescription: 구도를 안내하고 사진을 찍으려면 카메라가 필요해요. 영상은 폰 밖으로 나가지 않아요.
-        NSPhotoLibraryAddUsageDescription: 저장 버튼을 누른 사진을 사진 앱에 넣어요. 다른 사진은 보지 않아요.
+        NSPhotoLibraryAddUsageDescription: 찍은 사진을 사진 앱에 저장해요. 다른 사진은 보지 않아요.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

@@ -186,9 +186,7 @@ final class CameraController: UIViewController {
             guard let self else { return }
             self.shotCount += 1
             self.guide.checkShot(data, number: self.shotCount)
-            if self.album.add(data, scene: self.scene) { self.refreshThumb() } else {
-                self.message.brief("사진을 보관하지 못했어요", "저장 공간이 남아 있는지 확인해주세요")
-            }
+            self.keep(data)
         }
         camera.onFail = { [weak self] title, detail in self?.message.brief(title, detail, seconds: 6) }
 
@@ -250,6 +248,23 @@ final class CameraController: UIViewController {
         }
         view.addInteraction(press)
     }
+
+    /// 앱에 보관하고 사진 앱에도 바로 저장한다. 저장하지 못한 사진은 앱에 남고 개수로 보인다
+    func keep(_ data: Data) {
+        guard album.add(data, scene: scene), let shot = album.shots.first else {
+            message.brief("사진을 보관하지 못했어요", "저장 공간이 남아 있는지 확인해주세요")
+            return
+        }
+        album.save([shot]) { [weak self] ok in
+            guard let self else { return }
+            self.refreshCount()
+            guard !ok, !self.toldSaveFail, !self.showingAlbum else { return }
+            self.toldSaveFail = true // 찍을 때마다 되풀이하지 않는다
+            self.message.brief("사진 앱에 저장하지 못했어요", "설정 > 앱 > Photo Guide > 사진에서 '사진 추가만'을 허용해주세요", seconds: 4)
+        }
+        refreshThumb()
+    }
+    private var toldSaveFail = false
 
     // MARK: 손동작
 
@@ -333,7 +348,11 @@ final class CameraController: UIViewController {
     private func refreshThumb() {
         let first = album.shots.first
         thumb.setImage(first.flatMap { album.picture($0, side: 160) }, for: .normal)
-        let left = album.shots.filter { !$0.saved }.count
+        refreshCount()
+    }
+
+    private func refreshCount() {
+        let left = album.shots.filter { !$0.saved && !album.saving.contains($0.id) }.count
         count.text = "\(left)"
         count.isHidden = left == 0
         view.setNeedsLayout()

@@ -34,8 +34,7 @@ enum SelfCheck {
                 turn(screen) {
                     album.removeAll()
                     log(album.shots.isEmpty, "사진 모두 삭제")
-                    _ = image
-                    finish()
+                    autoSave(screen, image)
                 }
             }
         }
@@ -47,10 +46,11 @@ enum SelfCheck {
         func tool(_ title: String) -> UIButton? { buttons(page.view).first { $0.title(for: .normal) == title } }
         func film() -> [UIButton] { buttons(page.view).filter { $0.accessibilityLabel == "사진" }.sorted { $0.frame.minX < $1.frame.minX } }
         func after(_ seconds: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: run) }
-        let before = texts(page.view).first
+        let before = texts(page.view).first, old = album.shots
         tool("모두 저장")?.sendActions(for: .touchUpInside)
         after(6) {
             log(album.shots.count == 2 && album.shots.allSatisfy(\.saved), "사진 앱에 모두 저장")
+            log(old.allSatisfy { album.picture($0, side: 160) != nil }, "저장해서 이름이 바뀐 사진도 열림")
             log(before != nil && texts(page.view).first == before, "저장 알림 뒤 안내가 돌아옴: \(texts(page.view).first ?? "-")")
             film().last?.sendActions(for: .touchUpInside)
             after(1) {
@@ -62,6 +62,18 @@ enum SelfCheck {
                     if let box { box.dismiss(animated: false, completion: then) } else { then() }
                 }
             }
+        }
+    }
+
+    /// 찍은 사진이 앱에 남고 사진 앱에도 바로 저장되는지 본다
+    private static func autoSave(_ screen: CameraController, _ image: UIImage) {
+        screen.keep(image.jpegData(compressionQuality: 0.9) ?? Data())
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            let kept = AlbumStore()
+            log(kept.shots.count == 1 && kept.shots[0].saved, "찍은 사진 자동 저장")
+            kept.removeAll()
+            log(AlbumStore().shots.isEmpty, "저장한 사진 파일도 지워짐")
+            finish()
         }
     }
 

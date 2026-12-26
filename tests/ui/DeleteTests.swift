@@ -7,9 +7,9 @@ final class DeleteTests: XCTestCase {
         app.launchArguments = ["-deletecheck"]
         app.launch()
         press(["허용 안 함", "Don’t Allow", "Don't Allow", "취소", "Cancel"], app)
-        XCTAssertTrue(app.staticTexts["취소 뒤 앱 1 갤러리 1"].waitForExistence(timeout: 30), "취소하면 양쪽에 남아야 한다: \(words(app))")
+        XCTAssertTrue(app.staticTexts["취소 뒤 cancelled 앱 1 갤러리 1"].waitForExistence(timeout: 30), "취소하면 양쪽에 남아야 한다: \(words(app))")
         press(["삭제", "Delete"], app)
-        XCTAssertTrue(app.staticTexts["삭제 뒤 앱 0 갤러리 0"].waitForExistence(timeout: 30), "삭제하면 양쪽에서 사라져야 한다: \(words(app))")
+        XCTAssertTrue(app.staticTexts["삭제 뒤 done(left: 0) 앱 0 갤러리 0"].waitForExistence(timeout: 30), "삭제하면 양쪽에서 사라져야 한다: \(words(app))")
     }
 
     /// 확인 창은 앱이 아니라 아이폰이 띄우므로 양쪽에서 찾는다

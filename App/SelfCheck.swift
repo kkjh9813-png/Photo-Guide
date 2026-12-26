@@ -110,13 +110,18 @@ enum SelfCheck {
         _ = album.add(data, scene: "free")
         // 갤러리의 전체 장수를 처음과 견준다. 다른 사진까지 지웠다면 음수가 된다
         func total() -> Int { PHAsset.fetchAssets(with: nil).count }
-        let before = total()
-        func state(_ name: String) { label.text = "\(name) 앱 \(album.shots.count) 갤러리 \(total() - before)" }
-        album.save(album.shots) { ok in
-            guard ok else { return label.text = "저장 실패" }
-            album.delete(album.shots) { _ in
-                state("취소 뒤")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { album.delete(album.shots) { _ in state("삭제 뒤") } }
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { _ in // 권한을 받아야 장수를 셀 수 있다
+            DispatchQueue.main.async {
+                let before = total()
+                func state(_ name: String, _ answer: AlbumStore.Deleted) { label.text = "\(name) \(answer) 앱 \(album.shots.count) 갤러리 \(total() - before)" }
+                album.save(album.shots) { ok in
+                    guard ok else { return label.text = "저장 실패" }
+                    print("CHECK 갤러리에 있던 사진 \(before)장, 저장 뒤 \(total())장")
+                    album.delete(album.shots) { answer in
+                        state("취소 뒤", answer)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { album.delete(album.shots) { state("삭제 뒤", $0) } }
+                    }
+                }
             }
         }
     }

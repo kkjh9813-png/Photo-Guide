@@ -1,0 +1,77 @@
+# 예시 그림 23장 (모두 새로 그린 것), 300x400
+# 준비: pip install playwright && playwright install chromium   실행: python tools/art/make.py
+import os,json
+from playwright.sync_api import sync_playwright
+HERE=os.path.dirname(os.path.abspath(__file__))
+OUT=os.path.join(HERE,'../../App/Assets.xcassets/Examples')
+def g(i,a,b): return f'<linearGradient id="{i}" x2="0" y2="1"><stop stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient>'
+DEF='<defs>'+g('dusk','#2f6f9f','#f6c7a1')+g('sea','#e9a987','#1f6a80')+g('day','#4a9bd6','#d5ecf7')+g('lake','#cfe6ee','#2c6f8f')+g('wood','#c89666','#9a6a42')+g('wall','#e8dfd2','#cbbda9')+g('grass','#8fb56a','#4e7d43')+g('table','#efe7dc','#d8c9b6')+g('night','#26304a','#7a6a86')+g('rose','#f2b9a4','#fbe3d2')+'</defs>'
+def person(x,feet,h):  # 키 203인 그림을 옮기고 줄인다
+    k=h/203
+    return f'''<g transform="translate({x-151*k} {feet-381*k}) scale({k})"><path fill="#27344d" d="M136 296h30l3 78h-12l-5-52-6 52h-12z"/><path fill="#f2f0ea" d="M128 374h16v7h-20zM157 374h13l5 7h-18z"/><path fill="#ffd34d" d="M137 214q14-8 28 0l10 88h-46z"/><path fill="#e2a92b" d="M155 211q8 0 10 3l10 88h-15z"/><path fill="#ffd34d" d="M137 215q-10 8-12 52l9 2 9-36zM165 215q11 9 13 50l-9 3-9-36z"/><path fill="#e9b893" d="M146 204h10v10h-10z"/><circle cx="151" cy="196" r="14" fill="#e9b893"/><path fill="#33221c" d="M136 200q-3-22 15-22 18 0 16 20l-2 10q-1-16-8-19-8 5-17 4l-1 13z"/></g>'''
+def cup(x,y,r,c='#fff'):
+    return f'<ellipse cx="{x+4}" cy="{y+8}" rx="{r*1.45}" ry="{r*1.45}" fill="#0002"/><circle cx="{x}" cy="{y}" r="{r*1.42}" fill="{c}"/><circle cx="{x}" cy="{y}" r="{r*1.05}" fill="#0001"/><path d="M{x+r*.62} {y+r*.52}l{r*.72} {r*.6}" stroke="{c}" stroke-width="{r*.3}" stroke-linecap="round"/><circle cx="{x}" cy="{y}" r="{r}" fill="#fbfaf7"/><circle cx="{x}" cy="{y}" r="{r*.84}" fill="#8a5630"/><path d="M{x} {y+r*.5}q{-r*.62} {-r*.42} {-r*.34} {-r*.72}q{r*.24} {-r*.16} {r*.34} {r*.14}q{r*.1} {-r*.3} {r*.34} {-r*.14}q{r*.28} {r*.3} {-r*.34} {r*.72}z" fill="#f0dcc0"/>'
+def cake(x,y,r):
+    return f'<circle cx="{x+4}" cy="{y+7}" r="{r*1.35}" fill="#0002"/><circle cx="{x}" cy="{y}" r="{r*1.35}" fill="#f7f4ee"/><circle cx="{x}" cy="{y}" r="{r*1.12}" fill="none" stroke="#dcd4c6" stroke-width="2"/><path d="M{x-r*.8} {y+r*.5}L{x+r*.75} {y-r*.1}L{x-r*.55} {y-r*.65}z" fill="#f6d9d0"/><path d="M{x-r*.8} {y+r*.5}L{x+r*.75} {y-r*.1}l0 {r*.28}L{x-r*.76} {y+r*.8}z" fill="#d98a78"/><circle cx="{x-r*.35}" cy="{y-r*.08}" r="{r*.2}" fill="#d8374a"/>'
+def book(x,y,k=1):
+    return f'<g transform="translate({x} {y}) rotate(-14) scale({k})"><rect x="-38" y="-50" width="80" height="106" rx="4" fill="#0002"/><rect x="-42" y="-54" width="80" height="106" rx="4" fill="#38617a"/><rect x="-30" y="-36" width="56" height="8" rx="2" fill="#e8dcc6"/><rect x="-30" y="-22" width="36" height="6" rx="2" fill="#a9bfca"/></g>'
+wood='<path fill="url(#wood)" d="M0 0h300v400H0z"/><path stroke="#0000001a" stroke-width="2" d="M60 0v400M130 0v400M205 0v400M262 0v400"/>'
+cloth='<path fill="url(#table)" d="M0 0h300v400H0z"/><path fill="#fff6" d="M0 0h120L0 210z"/>'
+def tower(x,top,w,base=400,c='#c9d3dc',d='#8a9aa8'):
+    s=f'<path fill="{c}" d="M{x-w/2} {top}h{w}V{base}h{-w}z"/><path fill="{d}" d="M{x+w*.18} {top}h{w*.32}V{base}h{-w*.32}z"/><path stroke="{d}" stroke-width="3" d="M{x} {top}v-26"/>'
+    y=top+16
+    while y<base-10:
+        s+=f'<path fill="#5f7385" d="M{x-w*.38} {y}h{w*.2}v9h{-w*.2}zM{x-w*.1} {y}h{w*.2}v9h{-w*.2}z"/>'; y+=22
+    return s
+clouds='<g fill="#fff" opacity=".8"><ellipse cx="80" cy="78" rx="44" ry="13"/><ellipse cx="104" cy="66" rx="28" ry="13"/><ellipse cx="226" cy="128" rx="38" ry="10"/></g>'
+def hill(y): return f'<path fill="#6f8fa8" d="M0 {y}q44-40 92-16t78-6 60 4 70 18z"/>'
+def tree(x,y,k=1): return f'<g transform="translate({x} {y}) scale({k})"><path fill="#5b4230" d="M-5 0h10v-46h-10z"/><circle cy="-74" r="38" fill="#3f6f45"/><circle cx="-24" cy="-56" r="24" fill="#4c8050"/><circle cx="24" cy="-54" r="25" fill="#35613c"/></g>'
+sunset='<path fill="url(#dusk)" d="M0 0h300v270H0z"/><circle cx="222" cy="214" r="22" fill="#fff0cf"/><path fill="url(#sea)" d="M0 250h300v90H0z"/><path fill="#d9b48c" d="M0 332q90-20 180-6t120-4v78H0z"/>'
+arch='<path fill="url(#wall)" d="M0 0h300v400H0z"/><path fill="#f7f1e6" d="M70 400V170a80 80 0 0 1 160 0v230z"/><path fill="url(#day)" d="M86 400V172a64 64 0 0 1 128 0v228z"/><path fill="#b8a892" d="M20 0h16v400H20zM264 0h16v400h-16z"/><path fill="#c9bba6" d="M0 372h300v28H0z"/>'
+A={
+'person-thirds':(sunset+person(100,640,560),'t'),
+'person-center':(arch+person(150,392,280),'c'),
+'person-full':('<path fill="url(#rose)" d="M0 0h300v400H0z"/><path fill="#e6a58f" d="M0 318h300v82H0z"/><path fill="#fff5" d="M190 0h70v318h-70z"/>'+person(150,348,284),'f'),
+'person-bg':('<path fill="url(#day)" d="M0 0h300v400H0z"/>'+clouds+'<path fill="#8fa7ba" d="M0 230l70-96 52 60 60-98 118 134z"/><path fill="#fff" d="M182 96l-22 36 14-6 9 10 10-9 13 8z"/><path fill="url(#grass)" d="M0 226q150-26 300 0v174H0z"/>'+person(200,316,112),'t'),
+'cafe-center':(wood+cup(150,206,58),'x'),
+'cafe-thirds':(cloth+cup(200,267,40)+'<path fill="#7fa06a" d="M-10 40q60 6 74 60-52-2-74-30z"/><path fill="#5f8850" d="M-6 0q70 0 92 44-56 12-92-14z"/>','t'),
+'cafe-diag':(wood+cup(104,262,46)+cake(200,140,46),'t'),
+'cafe-tri':(cloth+cup(150,270,46)+cake(84,140,40)+book(218,152,.9),'t'),
+'land-sky':('<path fill="url(#day)" d="M0 0h300v268H0z"/>'+clouds+hill(267)+'<path fill="url(#grass)" d="M0 266h300v134H0z"/>'+tree(100,282,.95),'t'),
+'land-ground':('<path fill="url(#dusk)" d="M0 0h300v134H0z"/><path fill="url(#sea)" d="M0 133h300v267H0z"/><circle cx="200" cy="112" r="18" fill="#fff0cf"/><g stroke="#fff0cf" stroke-width="3" stroke-linecap="round" opacity=".7"><path d="M184 146h34M176 166h50M188 190h28M168 220h62M182 256h40M160 300h76"/></g><path fill="#d9b48c" d="M0 356q110-22 190 4t110-8v48H0z"/>','t'),
+'land-half':('<path fill="url(#day)" d="M0 0h300v200H0z"/><path fill="#6f8fa8" d="M0 200l64-84 44 48 62-104 130 140z"/><path fill="#fff" d="M170 60l-22 37 13-5 9 9 10-8 13 7z"/><g transform="matrix(1 0 0 -1 0 400)" opacity=".62"><path fill="url(#day)" d="M0 0h300v200H0z"/><path fill="#5f7f98" d="M0 200l64-84 44 48 62-104 130 140z"/><path fill="#fff" d="M170 60l-22 37 13-5 9 9 10-8 13 7z"/></g><path fill="#2c6f8f55" d="M0 200h300v200H0z"/><path stroke="#fff8" stroke-width="2" d="M30 236h60M190 262h70M80 306h90"/>','h'),
+'city-center':('<path fill="url(#day)" d="M0 0h300v400H0z"/>'+tower(38,190,62,c='#a9b8c5')+tower(262,190,62,c='#a9b8c5')+tower(150,78,112,c='#e9dfce',d='#c3b49b'),'c'),
+'city-thirds':('<path fill="url(#night)" d="M0 0h300v400H0z"/><circle cx="222" cy="92" r="16" fill="#fff0cf"/>'+tower(230,300,60,c='#4c5570',d='#3b435b')+tower(284,270,50,c='#465069',d='#363e55')+tower(100,92,72,c='#8f9ab5',d='#626c8a'),'t'),
+'city-alley':('<path fill="url(#day)" d="M0 0h300v400H0z"/><path fill="#cdb79c" d="M0 0l132 150v56L0 400z"/><path fill="#b3785f" d="M300 0L168 150v56l132 194z"/><path fill="#9b9389" d="M0 400l132-194h36l132 194z"/><path fill="#fff7" d="M150 210l-12 190h24z"/><g fill="#5d6f7d"><path d="M22 92l28 22v54l-28-6zM70 130l20 14v36l-20-2zM102 158l12 8v22l-12-2z"/><path d="M278 92l-28 22v54l28-6zM230 130l-20 14v36l20-2zM198 158l-12 8v22l12-2z"/></g>','a'),
+'free-thirds':('<path fill="url(#day)" d="M0 0h300v400H0z"/><path fill="url(#grass)" d="M0 268h300v132H0z"/><path fill="#fff" d="M186 268l6-120h16l6 120z"/><path fill="#d8374a" d="M189 206h22l1.500 26h-25zM190 148h20v-18h-20z"/><path fill="#ffe08a" d="M194 146h12v-14h-12z"/><path fill="#7a2230" d="M186 130h28l-14-14z"/>','t'),
+'free-center':('<path fill="url(#rose)" d="M0 0h300v400H0z"/><path fill="#e8a08b" d="M0 290h300v110H0z"/><ellipse cx="154" cy="298" rx="58" ry="10" fill="#0002"/><path fill="#fbfaf7" d="M112 216h76l-10 80h-56z"/><path fill="#5f8850" d="M150 218q-64-20-56-86 50 10 56 60 4-60 48-84 20 70-40 110z"/><path fill="#7fa06a" d="M150 218q-14-70 4-118 28 50 4 118z"/>','x'),
+}
+def side(x,y,k,flip=1):  # 옆모습 상반신. (x,y)는 눈 위치, flip=1이면 오른쪽을 본다
+    return f"""<g transform="translate({x} {y}) scale({k*flip} {k})"><path fill="#33221c" d="M-34 -6q-4-40 28-42 26 0 30 22l-8 10-14 2-6 34-2 46q-22 4-32-10 6-30 4-62z"/><path fill="#e9b893" d="M-10 12l-2 46h26l-2-24q16 2 16-8l-1-7 4-3-3-4 5-3-7-13q0-20-12-26-22 6-24 42z"/><path fill="#33221c" d="M-14 14q-4-34 34-42-18-22-42-6-16 14-10 50z"/><path fill="#ffd34d" d="M-14 52q-34 8-40 44l-10 120h112l-10-118q-4-36-26-46z"/><path fill="#e2a92b" d="M-14 52q-34 8-40 44l-10 120h40l6-100z"/><path d="M14 2l7 1" stroke="#33221c" stroke-width="3" stroke-linecap="round"/></g>"""
+def bag(x,y,k=1): return f'<g transform="translate({x} {y}) scale({k})"><path d="M-16-22q16-30 32 0" fill="none" stroke="#7a4a2c" stroke-width="5"/><path d="M-32-22h64l6 48h-76z" fill="#b9714a"/><path d="M-32-22h64l2 14h-68z" fill="#a05f3c"/><rect x="-5" y="-12" width="10" height="9" rx="2" fill="#ffe08a"/></g>'
+win='<path fill="#17191f" d="M0 0h300v400H0z"/><path fill="url(#rose)" d="M42 34h216v276H42z"/><circle cx="196" cy="150" r="30" fill="#fff6dc"/><path fill="#17191f" d="M146 34h8v276h-8zM42 158h216v8H42zM0 310h300v90H0z"/><path stroke="#17191f" stroke-width="3" d="M92 0v70"/><circle cx="92" cy="78" r="9" fill="#ffc94d"/>'
+flowers=''.join(f'<g transform="translate({x} {y}) scale({k})"><path d="M0 0q-3 30 0 70" stroke="#5f8850" stroke-width="5" fill="none"/><g fill="{c}"><circle cx="-9" r="9"/><circle cx="9" r="9"/><circle cy="-9" r="9"/><circle cy="9" r="9"/></g><circle r="6" fill="#ffe08a"/></g>' for x,y,k,c in [(18,340,1.5,'#f4a7b5'),(58,366,1.2,'#fff'),(262,350,1.4,'#fff'),(286,322,1.6,'#f4a7b5'),(226,376,1.1,'#f4a7b5'),(100,384,1,'#f4a7b5')])
+stairs='<path fill="url(#day)" d="M0 0h300v400H0z"/><path fill="#cdb79c" d="M0 0l112 96v88L0 400z"/><path fill="#b9a085" d="M300 0L188 96v88l112 216z"/>'+''.join(f'<path fill="{"#a89a88" if i%2 else "#c0b3a1"}" d="M{112-i*14} {184+i*i*3.38}h{76+i*28}l{(2*i+1)*0+14} {(2*i+1)*3.38}h{-(76+i*28+28)}z"/>' for i in range(8))
+A.update({
+'person-gaze':('<path fill="url(#rose)" d="M0 0h300v400H0z"/><path fill="#8fb0a0" d="M0 262q80-40 170-14t130-20v172H0z" opacity=".7"/><circle cx="238" cy="96" r="20" fill="#fff6dc"/>'+side(100,133,1.5),'t'),
+'person-frame':('<path fill="#8a6b52" d="M0 0h300v400H0z"/><path fill="#6f5340" d="M44 26h212v374H44z"/><path fill="url(#day)" d="M62 44h176v356H62z"/><path fill="url(#grass)" d="M62 286h176v114H62z"/>'+tree(212,292,.7)+person(150,328,206),'c2'),
+'person-line':(stairs+person(150,330,150),'l'),
+'person-low':('<path fill="url(#day)" d="M0 0h300v400H0z"/>'+clouds+person(150,362,290)+flowers,'o'),
+'person-flow':('<path fill="url(#wall)" d="M0 0h300v400H0z"/><path fill="#fff5" d="M0 0h170L40 260H0z"/><path fill="#9a6a42" d="M0 306h300v16H0z"/><path fill="#7d5434" d="M0 322h300v78H0z"/>'+person(100,560,470)+bag(206,282,1.25)+'<path d="M112 150L190 252" stroke="#fff" stroke-width="2.500" stroke-dasharray="7 6"/><circle cx="100" cy="136" r="40" fill="none" stroke="#fff" stroke-width="2.500"/><circle cx="206" cy="278" r="54" fill="none" stroke="#fff" stroke-width="2.500"/>','t'),
+'person-sil':(win+'<g style="filter:brightness(0)">'+person(100,366,250)+'</g>','t'),
+'person-dutch':('<g transform="rotate(-12 150 210) scale(1.3) translate(-35 -46)"><path fill="url(#night)" d="M-60 -60h440v400H-60z"/>'+tower(40,120,60,c='#4c5570',d='#3b435b')+tower(250,80,70,c='#465069',d='#363e55')+'<path fill="#c98a5a" d="M-60 318h440v160H-60z"/>'+person(150,346,200)+'</g>','d'),
+})
+
+G={'t':([100,200],[133.3,266.7]),'c':([150],[144]),'f':([150],[48,348]),'x':([150],[200]),'h':([100,200],[200]),'a':([150],[180]),'c2':([150],[224]),'l':([150],[256]),'o':([150],[360]),'d':([150],[220])}
+def svg(k):
+    s,gr=A[k]; v,h=G[gr]; d=''.join(f'M{x} 0V400' for x in v)+''.join(f'M0 {y}H300' for y in h)
+    if k=='city-center': d='M150 0V400'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" style="display:block;width:100%">{DEF}{s}<path d="{d}" stroke="#000" stroke-opacity=".22" stroke-width="3.500"/><path d="{d}" stroke="#fff" stroke-opacity=".85" stroke-width="1.500"/></svg>'
+os.makedirs(OUT,exist_ok=True); json.dump({"info":{"author":"xcode","version":1}},open(OUT+'/Contents.json','w'))
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':900,'height':1200})
+    for k in A:
+        d=f'{OUT}/{k}.imageset'; os.makedirs(d,exist_ok=True)
+        pg.set_viewport_size({'width':900,'height':1200}); pg.set_content(f'<body style="margin:0">{svg(k)}'); pg.screenshot(path=f'{d}/{k}.png')
+        json.dump({"images":[{"filename":k+'.png',"idiom":"universal"}],"info":{"author":"xcode","version":1}},open(d+'/Contents.json','w'))
+    pg.set_viewport_size({'width':1660,'height':920}); pg.set_content('<body style="margin:8px;display:grid;grid-template-columns:repeat(8,1fr);gap:8px;font:14px sans-serif">'+''.join(f'<div><img width="198" src="data:image/png;base64,{__import__("base64").b64encode(open(f"{OUT}/{k}.imageset/{k}.png","rb").read()).decode()}"><br>{k}</div>' for k in A)); pg.wait_for_timeout(300); pg.screenshot(path=os.path.join(HERE,'sheet.png'))

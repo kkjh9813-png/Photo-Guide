@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="아이콘 전체가 카메라인 디자인, 렌즈 안에 구도선과 노란 점" style="display: block; width: 100%; height: 100%">
+<defs>
+<radialGradient id="pick3gl" cx=".45" cy=".35" r=".75"><stop stop-color="#3f97d3"/><stop offset=".55" stop-color="#1c4f8a"/><stop offset="1" stop-color="#0c1f45"/></radialGradient>
+<linearGradient id="pick3bg" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#d5d8de"/></linearGradient>
+<linearGradient id="pick3bd" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#d9dce2"/></linearGradient>
+<linearGradient id="pick3dk" x2="0" y2="1"><stop stop-color="#3a3d45"/><stop offset="1" stop-color="#1d1f24"/></linearGradient>
+<clipPath id="pick3cp"><rect x="90" y="260" width="844" height="604" rx="192"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="url(#pick3bg)"/>
+<path d="M0 420C0 350 40 330 110 330H914C984 330 1024 350 1024 420V1024H0Z" fill="url(#pick3dk)"/>
+<circle cx="184" cy="180" r="62" fill="#b4b9c3"/>
+<rect x="716" y="128" width="190" height="104" rx="52" fill="#23262d"/>
+<circle cx="512" cy="570" r="350" fill="#eef0f3"/>
+<circle cx="512" cy="570" r="312" fill="#14161c"/>
+<circle cx="512" cy="570" r="280" fill="url(#pick3gl)"/>
+<clipPath id="pick3lc"><circle cx="512" cy="570" r="280"/></clipPath>
+<path d="M411 288V852M230 469H794M613 288V852M230 671H794" clip-path="url(#pick3lc)" fill="none" stroke="#fff" stroke-width="18" opacity=".82"/>
+<path d="M305 525A213 213 0 0 1 467 363" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" opacity=".55"/>
+<circle cx="613" cy="469" r="82" fill="#fff"/>
+<circle cx="613" cy="469" r="63" fill="#14161c"/>
+<circle cx="613" cy="469" r="44" fill="#ffd60a"/>
+</svg>

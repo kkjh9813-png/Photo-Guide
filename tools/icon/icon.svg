@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="진회색 바탕의 둥근 카메라, 렌즈 안에 구도선과 작은 노란 점" style="display: block; width: 100%; height: 100%">
+<defs>
+<radialGradient id="pick4gl" cx=".45" cy=".35" r=".75"><stop stop-color="#3f97d3"/><stop offset=".55" stop-color="#1c4f8a"/><stop offset="1" stop-color="#0c1f45"/></radialGradient>
+<linearGradient id="pick4bg" x2="0" y2="1"><stop stop-color="#6a6e76"/><stop offset="1" stop-color="#3d4047"/></linearGradient>
+<linearGradient id="pick4bd" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#d9dce2"/></linearGradient>
+<linearGradient id="pick4dk" x2="0" y2="1"><stop stop-color="#3a3d45"/><stop offset="1" stop-color="#1d1f24"/></linearGradient>
+<clipPath id="pick4cp"><rect x="90" y="260" width="844" height="604" rx="192"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="url(#pick4bg)"/>
+<rect x="92" y="286" width="840" height="600" rx="190" fill="#000" opacity=".16"/>
+<path d="M300 300C330 300 338 168 420 168H604C686 168 694 300 724 300Z" fill="#fff"/>
+<rect x="92" y="262" width="840" height="600" rx="190" fill="url(#pick4bd)"/>
+<rect x="88" y="432" width="848" height="300" fill="url(#pick4dk)" clip-path="url(#pick4cp)"/>
+<circle cx="812" cy="352" r="38" fill="#aeb3bd"/>
+<circle cx="512" cy="572" r="270" fill="#fff"/>
+<circle cx="512" cy="572" r="240" fill="#14161c"/>
+<circle cx="512" cy="572" r="216" fill="url(#pick4gl)"/>
+<clipPath id="pick4lc"><circle cx="512" cy="572" r="216"/></clipPath>
+<path d="M434 354V790M294 494H730M590 354V790M294 650H730" clip-path="url(#pick4lc)" fill="none" stroke="#fff" stroke-width="14" opacity=".82"/>
+<path d="M352 537A164 164 0 0 1 477 412" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" opacity=".55"/>
+<circle cx="590" cy="494" r="44" fill="#fff"/>
+<circle cx="590" cy="494" r="34" fill="#14161c"/>
+<circle cx="590" cy="494" r="24" fill="#ffd60a"/>
+</svg>

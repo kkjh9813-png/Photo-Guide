@@ -1,0 +1,30 @@
+// 시작점: 각 기능을 연결한다
+import { onReset } from './state.js';
+import { show } from './dom.js';
+import { layout } from './ui/layout.js';
+import { say } from './ui/message.js';
+import { setupZoom } from './ui/zoom.js';
+import { setupModes } from './ui/modes.js';
+import { setupMarks } from './ui/marks.js';
+import { setupTouch } from './ui/touch.js';
+import { point } from './ui/arrow.js';
+import { forgetMotion } from './detect/look.js';
+import { setupLive, start } from './camera/live.js';
+import { setupRotate } from './camera/rotate.js';
+import { setupAlbum, study } from './album/album.js';
+
+const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+onReset(forgetMotion);
+setupLive();
+setupZoom();
+setupModes();
+setupMarks(study);
+setupTouch();
+setupAlbum();
+layout();
+setupRotate();
+say('폰을 살짝 오른쪽으로', '가운데 점을 동그라미에 맞추듯 움직이세요 (예시)');
+point({ type: 'move', dir: 'right', dx: -0.17, dy: 0 });
+if (!installed && /iPhone|iPad/.test(navigator.userAgent)) show('put', true);
+if (installed) start();
+navigator.serviceWorker?.register('./sw.js').catch((e) => console.warn(e));

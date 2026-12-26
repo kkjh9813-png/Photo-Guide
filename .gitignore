@@ -3,3 +3,5 @@ Info.plist
 *.xcodeproj
 build/
 *.ipa
+tools/art/sheet.png
+__pycache__/

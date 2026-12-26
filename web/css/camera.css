@@ -1,0 +1,223 @@
+/* 카메라 화면 */
+header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 12px;
+  height: 48px;
+}
+header > :first-child {
+  justify-self: start;
+}
+header > :last-child {
+  justify-self: end;
+  grid-column: 3;
+}
+#guide[aria-pressed='true'] {
+  color: var(--y);
+}
+main {
+  position: relative;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+main.up {
+  align-items: start;
+}
+#frame {
+  --ar: 0.75;
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--ar)));
+  aspect-ratio: var(--ar);
+  overflow: hidden;
+  background: #0a0a0a;
+}
+#frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 0 var(--ok);
+  transition: box-shadow 0.15s;
+}
+#frame.ok::after {
+  box-shadow: inset 0 0 0 4px var(--ok);
+}
+#frame video,
+#still,
+#demo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+#flash {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+#flash.on {
+  animation: f 0.18s;
+}
+@keyframes f {
+  0%,
+  60% {
+    opacity: 1;
+  }
+}
+#msg {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  pointer-events: none;
+  text-align: center;
+}
+#tip {
+  font-size: 14px;
+  background: #00000080;
+  padding: 3px 11px;
+  border-radius: 13px;
+}
+#zoom {
+  touch-action: none;
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  background: #00000059;
+  border-radius: 24px;
+}
+#zoom button span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #00000080;
+  font-size: 13px;
+  font-weight: 600;
+}
+#zoom [aria-pressed='true'] span {
+  width: 40px;
+  height: 40px;
+  color: var(--y);
+  font-size: 14px;
+}
+#zoom .rec span {
+  width: auto;
+  padding: 0 11px;
+  border-radius: 16px;
+  white-space: nowrap;
+  background: var(--y);
+  color: #000;
+}
+#wipe {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: #00000099;
+  border-radius: 22px;
+  font-size: 14px;
+  padding: 0 13px;
+}
+#modes {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 50%;
+  height: 44px;
+}
+#modes::-webkit-scrollbar {
+  display: none;
+}
+#modes button {
+  flex: none;
+  font-size: 15px;
+  padding: 0 11px;
+}
+#modes [aria-pressed='true'] {
+  color: var(--y);
+  font-weight: 600;
+}
+#bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 6px 26px 18px;
+}
+#bar > :last-child {
+  justify-self: end;
+}
+#thumb {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  background: var(--g) center/cover;
+}
+#thumb b {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  background: var(--y);
+  color: #000;
+  font-size: 13px;
+  line-height: 20px;
+  min-width: 20px;
+  border-radius: 10px;
+  padding: 0 5px;
+}
+#shut {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  transition: border-color 0.15s;
+}
+#shut::after {
+  content: '';
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #fff;
+  transition:
+    transform 0.1s,
+    background 0.15s;
+}
+#shut:active::after {
+  transform: scale(0.9);
+}
+.good #shut {
+  border-color: var(--ok);
+}
+.good #shut::after {
+  background: var(--ok);
+}
+#flip {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--g);
+}

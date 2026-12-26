@@ -3,7 +3,6 @@
 import { S, onReset, withPeople } from '../state.js';
 import { scan, away, COLS, ROWS } from '../detect/scan.js';
 import { near, move, turn, done, blank } from './common.js';
-import { nextAuto } from './auto.js';
 import { measure } from './person.js';
 import { THINGS } from './cafe.js';
 export const modes = {
@@ -378,7 +377,7 @@ export function choose(got, now) {
 }
 function pickAuto(list, now) {
   if (S.mode !== 'auto') return S.mode;
-  const p = nextAuto(list.length ? list : ['thirds'], true);
+  const p = (S.st.ok && list.includes(S.autoMode) && S.autoMode) || list[0] || 'thirds'; // 맞춰 놓은 구도는 그대로 둔다
   if (p === S.autoMode) since = now;
   else if (!S.autoMode || !list.includes(S.autoMode) || S.view !== 'live' || now - since > KEEP_MS) {
     S.autoMode = p;

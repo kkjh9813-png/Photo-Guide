@@ -134,13 +134,12 @@ test('아무것도 없는 화면에서는 만들어 내지 않고, 할 일을 �
   assert.match(now('auto', () => 120).text, /톡 눌러/);
   done();
 });
-test('찍고 나면 지금 화면에서 만든 다른 구도로 넘어간다', () => {
+test('찍은 뒤에도 만든 구도를 그대로 지킨다', () => {
   const at = [0.35, 0.45],
     v = view(with_(floor(0.8), at));
   const one = run({ ...v, before: () => { B.pick('now', 'auto'); B.tap(...at); } }).example.key;
-  B.shot();
-  const two = run({ ...v, keep: true, start: 9000 }).example.key;
-  assert.notEqual(one, two);
+  assert.equal(run({ ...v, keep: true, start: 9000 }).example.key, one);
+  assert.equal(run({ ...v, keep: true, start: 30000 }).example.key, one);
   done();
 });
 test('사진 보기에서도 즉석 구도로 찍은 사진을 열 수 있다', () => {

@@ -10,16 +10,16 @@ import * as roomGuide from '../guide/room.js';
 import * as freeGuide from '../guide/free.js';
 import * as composeGuide from '../guide/compose.js';
 import * as stories from '../guide/stories.js';
+import * as selfieGuide from '../guide/selfie.js';
+import { visible } from '../guide/ideas.js';
 import { track, starBox } from './star.js';
 import { nextAuto } from '../guide/auto.js';
-import { ask } from '../guide/common.js';
 import { mark, follow } from './lines.js';
 const { measure } = personGuide,
   { THINGS, tidy } = cafeGuide;
 let smooth = null,
   held = null,
-  lost = 9,
-  autoSince = 0;
+  lost = 9;
 export function forgetMotion() {
   smooth = null;
   held = null;
@@ -47,13 +47,18 @@ const ease = (o, n, ks) => {
   if (o && S.view === 'live') for (const k of ks) n[k] = o[k] + (n[k] - o[k]) * 0.4;
   return n;
 };
+// 자동에서 견줄 인물 구도: 크기에 맞는 것, 폰 각도로 정하는 것, 필요한 것이 화면에 보이는 것
+const personList = (m) => {
+  const list = personGuide.autoList(m);
+  return [...list, ...Object.keys(personGuide.modes).filter((k) => !list.includes(k) && (k === 'high' || k === 'low' || visible('person-' + k)))];
+};
 function person(l, now) {
   let m = measure(l, S.ar);
   if (!m) {
     if (++lost < 4 && S.last && S.view === 'live') return null;
     smooth = null;
     S.body = null;
-    const tap = S.scene === 'person' ? null : S.marks[0];
+    const tap = ['person', 'selfie'].includes(S.scene) ? null : S.marks[0];
     if (tap) { // 너무 작아 못 찾은 사람은 누른 곳으로 안내한다
       const use = S.mode === 'auto' ? S.hold || Object.keys(stories.STORIES[S.scene])[0] : S.mode,
         M = stories.STORIES[S.scene][use];
@@ -66,28 +71,23 @@ function person(l, now) {
       boxes: [],
       pairs: [],
       lines: [],
-      text: '사람이 화면에 들어오게 해주세요',
-      tip: S.scene === 'person' ? '' : '멀리 있어 못 찾으면 사람을 톡 눌러주세요',
+      text: S.scene === 'selfie' ? selfieGuide.LOST : '사람이 화면에 들어오게 해주세요',
+      tip: ['person', 'selfie'].includes(S.scene) ? '' : '멀리 있어 못 찾으면 사람을 톡 눌러주세요',
       zoom: null,
     };
   }
   lost = 0;
   smooth = m = ease(smooth, m, ['top', 'bottom', 'h', 'left', 'right', 'cx', 'eyeY', 'turn', 'head']);
+  const selfie = S.scene === 'selfie',
+    n = selfie ? selfieGuide.people(S.faces, now) : 0;
   let use = S.mode;
   if (S.mode === 'auto') {
-    const p = nextAuto(S.scene === 'person' ? personGuide.autoList(m) : Object.keys(stories.STORIES[S.scene]));
-    if (!S.autoMode || S.view === 'still') {
-      S.autoMode = p;
-    } else if (p === S.autoMode) autoSince = now;
-    else if (now - autoSince > 1500) {
-      S.autoMode = p;
-      S.st = {};
-      autoSince = now;
-    }
-    use = S.autoMode;
+    const list = selfie ? selfieGuide.autoList(n) : S.scene === 'person' ? personList(m) : Object.keys(stories.STORIES[S.scene]);
+    use = S.autoMode = nextAuto(list, m, selfie || S.scene === 'person');
   }
   S.body = m;
   const zoom = S.view === 'live' ? S.zoom : 1;
+  if (selfie) return { ...selfieGuide.advise(m, use, S.st, S.faces), use };
   const own = stories.STORIES[S.scene]?.[use];
   if (own) return { ...snapGuide.advise(m, own, zoom, S.st, S, own.tips[0]), use };
   if (snapGuide.SNAP[use]) return { ...snapGuide.advise(m, use, zoom, S.st, S, MORE['person-' + use][0]), use };
@@ -96,10 +96,10 @@ function person(l, now) {
 }
 // 줌과 폰 각도. 이미 찍은 사진에서는 모른다
 const known = () => (S.view === 'live' ? { zoom: S.zoom, low: S.low, down: S.down, roll: S.roll } : null);
-// 자동에서 다른 구도를 권하는 중이면 그 구도를 쓴다
-function pickAuto(list) {
+// 자동에서 기본보다 더 어울리는 구도를 골랐으면 그 구도를 쓴다
+function pickAuto(list, usual) {
   if (S.mode !== 'auto') return S.mode;
-  nextAuto(list, true);
+  nextAuto(list, null, usual);
   return (S.autoMode = S.hold) || 'auto';
 }
 function cafe(res) {
@@ -186,7 +186,7 @@ function outdoors(f) {
   }
   const guide = { free: freeGuide, city: cityGuide, land: landGuide, room: roomGuide, view: stories.view, mix: stories.mix }[S.scene],
     list = guide.autoList(),
-    picked = pickAuto(list),
+    picked = pickAuto(list, !!guide.advise),
     mode = picked === 'auto' && !guide.advise ? list[0] : picked,
     own = stories.STORIES[S.scene]?.[mode],
     // 누른 곳이 없으면 스스로 찾은 주제를 쓴다. 자동에서는 다른 단서(솟은 것, 방 전체)가 없을 때만
@@ -197,8 +197,6 @@ function outdoors(f) {
     a.boxes = [starBox(star)];
     a.star = true;
   }
-  // 확대 구도 다음에 넓은 구도를 권할 때는 줌부터 되돌린다
-  if (S.hold && S.zoom > 1.5 && !own?.tele && !own?.wide && !['auto', 'tele', 'detail', 'close', 'wide'].includes(mode)) ask(Object.assign(a, { raw: false, ok: false }), '1배로 되돌려 넓게 담아보세요', 1);
   return mode === S.mode ? a : { ...a, use: mode };
 }
 // got: { body, things, city, land } 가운데 이번에 살펴본 것

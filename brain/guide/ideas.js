@@ -5,6 +5,8 @@ import { EXAMPLES } from './examples.js';
 import { MORE } from './coach.js';
 import { made } from './compose.js';
 const NEED = {
+  'selfie-bg': ['멋진 풍경', 'mountain', 'ocean', 'beach', 'cityscape', 'lake'], 'selfie-sky': ['맑은 하늘', 'blue_sky'], 'selfie-light': ['마주 볼 창문', 'window', 'curtain'], 'selfie-dusk': ['낮은 해나 노을', 'sunset_sunrise', 'sun'],
+  'selfie-hand': ['컵이나 꽃', 'cup', 'flower', 'wine glass'], 'selfie-duo': ['친구 한 명'], 'selfie-group': ['친구 여럿'], 'selfie-top': ['누울 만한 잔디나 침대', 'grass', 'bed'],
   'now-mine': ['주제 뒤로 지나는 긴 선'], 'now-space': ['빈 벽이나 하늘', 'sky', 'ocean'], 'now-lead': ['길이나 난간', 'road', 'path', 'stairs', 'bridge'], 'now-tri': ['나란히 놓인 물건 셋'], 'now-frame': ['문틀이나 창틀', 'door', 'window', 'arch'], 'now-sym': ['좌우가 똑같은 건물이나 물그림자', 'building', 'bridge'],
   'person-frame': ['문틀이나 창틀', 'door', 'window', 'arch'], 'person-line': ['길이나 계단', 'stairs', 'road', 'path'], 'person-low': ['낮은 꽃이나 풀', 'flower', 'grass'],
   'person-flow': ['가방이나 컵', 'handbag', 'backpack', 'cup'], 'person-sil': ['밝은 창문이나 노을', 'window', 'sunset_sunrise'],
@@ -47,7 +49,7 @@ const mix = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)
 export function remember(names) {
   for (const n of names) S.sight[n] = S.now;
 }
-const visible = (key) => (NEED[key] || []).slice(1).some((n) => S.sight[n] !== undefined && S.now - S.sight[n] < FRESH_MS);
+export const visible = (key) => (NEED[key] || []).slice(1).some((n) => S.sight[n] !== undefined && S.now - S.sight[n] < FRESH_MS);
 // 지금 구도에서 바꿔 볼 만한 것 세 가지. 필요한 것이 화면에 보이면 먼저 권한다
 export function ideas(key) {
   const scene = key.split('-')[0],

@@ -6,8 +6,10 @@ export const S = {
   mode: 'auto',
   picked: null, // 메뉴에서 직접 고른 장면. 없으면 자동 인식
   pickedMode: 'auto',
-  used: [], // 자동에서 이미 권한 구도
-  hold: null, // 자동에서 지금 권하는 다른 구도
+  hold: null, // 자동에서 고른 구도가 그 장면의 기본이 아닐 때 그 이름
+  front: false, // 앞 카메라로 보는 중인지
+  faces: [], // 최근에 본 얼굴들
+  grid: true, // 격자와 구도선을 그릴지
   autoMode: null,
   zoom: 1,
   low: 1, // 가장 넓게 볼 수 있는 배율 (초광각이 있으면 0.5)
@@ -31,7 +33,7 @@ export const S = {
   tapAt: null, // 화면을 누른 시각
   body: null, // 찾은 사람의 크기와 위치
 };
-export const withPeople = (scene) => ['person', 'wild', 'urban'].includes(scene); // 사람을 찾아 안내하는 장면
+export const withPeople = (scene) => ['person', 'wild', 'urban', 'selfie'].includes(scene); // 사람을 찾아 안내하는 장면
 const cleaners = [];
 export const onReset = (f) => cleaners.push(f);
 export function resetGuide(marksToo) {
@@ -40,6 +42,7 @@ export function resetGuide(marksToo) {
   S.autoMode = null;
   S.items = [];
   S.props = [];
+  S.faces = [];
   S.shade = S.body = null;
   if (marksToo) {
     S.marks = [];

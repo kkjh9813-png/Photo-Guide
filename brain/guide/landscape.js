@@ -11,7 +11,7 @@ export const modes = {
   road: { name: '길 따라' },
   ...names('land'),
 };
-export const autoList = () => ['auto', 'tele', 'sky', 'alone', 'front', 'look', 'spark', 'curve', 'wide', 'pattern', 'cave', 'ground', 'float'];
+export const autoList = () => ['auto', 'tele', 'sky', 'alone', 'front', 'look', 'spark', 'curve', 'wide', 'pattern', 'cave', 'ground', 'float', 'road', 'half'];
 const TIP = {
   tele: '멀리 있는 산이나 해를 확대하면 크고 가깝게 보여요',
   wide: '넓게 담을 땐 앞쪽에 꽃이나 돌을 하나 두세요',

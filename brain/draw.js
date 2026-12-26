@@ -121,6 +121,12 @@ const T3 = [
     now: { sym: [[0.5], []], frame: [[0.5], [0.5]], tri: [[0.5], [0.5]] },
     free: { center: [[0.5], [0.5]], close: [[0.5], [0.5]], top: [[0.5], [0.5]] },
   };
+const rules = (d) => [
+  { d, c: BLACK, a: 0.25, w: 3 },
+  { d, c: WHITE, a: 0.7, w: 1 },
+];
+// 안내를 껐을 때 보이는 보통 격자
+export const plainGrid = () => rules([1 / 3, 2 / 3].flatMap((v) => [0, v * S.W, 0, 1, v * S.W, S.H, 0, 0, v * S.H, 1, S.W, v * S.H]));
 // 구도선, 테두리, 주인공 표시점
 export function overlay(d) {
   const { W, H } = S,
@@ -128,10 +134,7 @@ export function overlay(d) {
     own = STORIES[S.scene]?.[use],
     [vs, hs] = own ? gridOf(own) : GRID[S.scene]?.[use] || T3,
     g = [...vs.flatMap((x) => [0, x * W, 0, 1, x * W, H]), ...hs.flatMap((y) => [0, 0, y * H, 1, W, y * H])],
-    out = [
-      { d: g, c: BLACK, a: 0.25, w: 3 },
-      { d: g, c: WHITE, a: 0.7, w: 1 },
-    ];
+    out = S.grid ? rules(g) : [];
   if (!d) return out;
   // 즉석 구도에서 찾은 선, 틀, 세모
   for (const p of d.paths || []) out.push(...line(p.flatMap(([x, y], i) => [i ? 1 : 0, x * W, y * H]), 3, d.ok ? GREEN : YELLOW));

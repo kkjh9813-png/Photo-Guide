@@ -8,9 +8,9 @@ import { toLandmarks, fromFace } from './detect/body.js';
 import { note, forget, nextProbe, choose, guess } from './detect/scene.js';
 import { offer, tell } from './detect/star.js';
 import { look, forgetMotion } from './detect/look.js';
-import { overlay, arrow } from './draw.js';
+import { overlay, plainGrid, arrow } from './draw.js';
 import { measureLight, sharpness, liveNote, photoNotes } from './guide/light.js';
-import { forgetAuto, shot, announce } from './guide/auto.js';
+import { forgetAuto, announce } from './guide/auto.js';
 import { exampleFor } from './guide/examples.js';
 import { coach, rotate } from './guide/coach.js';
 import { explain, remember } from './guide/ideas.js';
@@ -103,7 +103,7 @@ function withCoach(a, got, q) {
 }
 const answer = (p, d) =>
   JSON.stringify({
-    draw: S.guide ? [...overlay(d), ...(S.zooming ? [] : arrow(p?.act))] : [],
+    draw: S.guide ? [...overlay(d), ...(S.zooming ? [] : arrow(p?.act))] : S.grid ? plainGrid() : [],
     text: S.guide ? p?.text || '' : '',
     tip: S.guide ? p?.tip || '' : '',
     ok: !!(S.guide && p?.ok),
@@ -162,10 +162,6 @@ globalThis.brain = {
     if (S.picked) restore();
     if (keep) keep();
   },
-  // 한 장 찍었을 때. 자동이면 다음에는 다른 구도를 권한다
-  shot() {
-    if (shot()) shown = null;
-  },
   // 이번에 무엇을 살펴볼지
   plan() {
     if (S.view === 'still') {
@@ -181,7 +177,7 @@ globalThis.brain = {
       city: ['now', 'city', 'room', 'view'].includes(S.scene) || more === 'out',
       land: ['cafe', 'land', 'free', 'mix', 'wild', 'urban'].includes(S.scene) || more === 'out',
       light: bright,
-      face: bright && withPeople(S.scene),
+      face: S.scene === 'selfie' || (bright && withPeople(S.scene)), // 셀카는 함께 찍는 사람 수도 센다
       place: more === 'out' || turn % 12 === 4, // 실내인지 바깥인지
       subject: turn % 6 === 1 && !S.marks.length && !withPeople(S.scene) && S.scene !== 'cafe', // 눈에 띄는 것
     };
@@ -194,13 +190,15 @@ globalThis.brain = {
     const q = JSON.parse(text),
       now = q.now;
     Object.assign(S, { ar: q.ar, W: q.W, H: q.H, zoom: q.zoom, low: q.low ?? 1, zooming: q.zooming, guide: q.guide });
+    S.front = !!q.front;
+    S.grid = q.grid ?? true;
     S.down = q.down ?? null;
     S.roll = q.roll ?? null;
     S.now = now;
     if (!S.guide) return answer(null, null);
     const got = {};
     if (q.poseDone) note.pose((got.body = toLandmarks(q.pose || fromFace(q.faces), S.ar)));
-    if (q.faces) faces = q.faces;
+    if (q.faces) S.faces = faces = q.faces;
     if (q.things) note.things((got.things = readThings(q.things)));
     if (city) {
       const f = read(city, q.city[0], q.city[1], true);

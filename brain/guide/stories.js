@@ -5,9 +5,11 @@
 // 사람이 없는 구도: ask 누를 곳 · to 주제를 놓을 자리 [x('third' 'edge' 또는 숫자), y(null이면 그대로)] · hy 수평선 높이 · level 세로선 맞추기 · tilt 일부러 기울일 각도
 // star: 앱이 스스로 찾은 것을 주인공으로 써도 되는 구도 (true면 무엇이든, 이름을 적으면 그것만)
 import { side, turn, move, done, ask, needTele, needWide } from './common.js';
+import { SELFIE } from './selfie.js';
 const UP = ['너무 올려다보고 있어요. 폰을 조금 세우세요', '폰을 낮추고 위쪽을 올려다보세요'],
   DOWN = ['높은 곳에서 폰을 아래로 더 숙이세요', '너무 내려다보고 있어요. 폰을 조금 세우세요'];
 export const STORIES = {
+  selfie: SELFIE, // 셀카 (selfie.js)
   wild: {
     tiny: { name: '작은 사람, 큰 자연', text: '사람을 점처럼 작게, 아래쪽 선에', size: [0.14, 0.27], at: 'mid', y: 0.74,
       tips: ['사람이 작을수록 자연이 거대해 보여요', '밝은 하늘이나 안개, 물 앞에 서면 작아도 잘 보여요', '빨강이나 노랑 옷을 입으면 한눈에 들어와요', '카메라를 보지 말고 풍경을 바라보게 하세요'] },
@@ -186,7 +188,8 @@ export const names = (scene) => Object.fromEntries(Object.entries(STORIES[scene]
 // 예시 그림 제목과 조언 목록에 더할 것
 export const pack = (f) => Object.fromEntries(Object.entries(STORIES).flatMap(([s, list]) => Object.entries(list).map(([k, m]) => [s + '-' + k, f(m)])));
 const guideOf = (scene) => ({ modes: { auto: { name: '자동' }, ...names(scene) }, autoList: () => Object.keys(STORIES[scene]) });
-export const wild = guideOf('wild'),
+export const selfie = guideOf('selfie'),
+  wild = guideOf('wild'),
   urban = guideOf('urban'),
   view = guideOf('view'),
   mix = guideOf('mix');

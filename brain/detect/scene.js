@@ -45,7 +45,7 @@ export function forget() {
 }
 // 이번에 추가로 살펴볼 것 (pose, things, out 가운데 하나 또는 없음)
 export function nextProbe() {
-  if (S.picked) return null; // 직접 고른 장면만 본다
+  if (S.picked || S.front || S.scene === 'selfie') return null; // 직접 고른 장면만 본다
   const calm = withPeople(S.scene) ? seen.person : S.scene === 'cafe' ? seen.cafe : S.scene !== 'free',
     every = !S.settled ? 1 : calm ? 3 : 2;
   if (++tick % every) return null;
@@ -61,6 +61,15 @@ function change(s) {
 }
 export function choose(now) {
   if (S.picked) return;
+  if (S.front) {
+    // 앞 카메라는 나를 찍는 것이므로 바로 셀카로 안내한다
+    S.settled = true;
+    return change('selfie');
+  }
+  if (S.scene === 'selfie') {
+    forget();
+    return change('free');
+  }
   if (!S.settled) {
     if (PROBES.some((k) => seen[SEES[k]] === undefined)) return;
     S.settled = true;

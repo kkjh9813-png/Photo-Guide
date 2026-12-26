@@ -20,8 +20,11 @@ test('새 구도는 모두 시키는 대로 하면 초록이 되고, 조언은 �
       assert.ok(m.tips.length >= 3 && m.tips.every((t) => t.length <= 45), name);
       const o = { zoom: m.tele || (m.wide ? 0.5 : 1), down: m.down ? within(m.down) : 0, roll: m.tilt ? within(m.tilt) : 0, land: rough(120, 160), city: rough(180, 240) };
       if (m.size) {
-        const h = m.by === 'head' ? 3 : within(m.size) / 0.95, at = { eye: 0.055, mid: 0.5, feet: 0.95 }[m.at];
+        const h = m.by === 'head' ? within(m.size) / 0.11 : within(m.size) / 0.95, at = { eye: 0.055, mid: 0.5, feet: 0.95 }[m.at];
         o.pose = joints(third(m.x ?? 'third'), m.y - h * at, h);
+        if (m.by === 'head') for (const [i, k] of [[1, 1], [2, -1]]) o.pose[i][0] = o.pose[0][0] + (k * within(m.size)) / 3.9; // 얼굴이 크면 눈 사이도 넓다
+        if (m.turned) for (const i of [3, 4]) o.pose[i][0] -= 0.25 * within(m.size);
+        if (m.many) o.faces = Array.from({ length: m.many }, (_, i) => [0.5 + (i - m.many / 2) * 0.24, 0.3, 0.22, 0.22, 0.3, 0.3, 0]);
         if (h > 0.85) o.pose = o.pose.map((p) => (p[1] > 1 ? [0, 1, 0] : p));
       } else if (m.hy) o.land = sea(120, 160, m.hy);
       else if (m.to) o.before = () => B.tap(third(m.to[0]), m.to[1] ?? 0.4);
@@ -80,16 +83,13 @@ test('자연과 도시, 사람이 함께 있는 장면을 알아본다', () => {
   for (const [k, want] of Object.entries({ v1_13: 'view', v2_01: 'view', m_03_Traffic: 'view', m_05_Mountain: 'land', v2_09: 'land' }))
     for (const [n, got] of Object.entries(real)) if (n.startsWith(k)) assert.equal(got, want, n);
 });
-test('새 장면도 찍을 때마다 다른 구도를 권한다', () => {
+test('새 장면도 같은 화면이면 처음 고른 구도를 지킨다', () => {
   for (const scene of ['wild', 'view', 'mix']) {
     const seen = new Set();
     B.begin('live', '');
     B.pick(scene, 'auto');
-    for (let i = 0; i < 8; i++) {
-      seen.add(run({ keep: true, start: 1000 + i * 20000, n: 40, zoom: 3, land: rough(120, 160), pose: scene === 'wild' ? joints(0.4, 0.3, 0.4) : null }).example.key);
-      B.shot();
-    }
-    assert.ok(seen.size >= 6, scene + ' ' + [...seen]);
+    for (let i = 0; i < 5; i++) seen.add(run({ keep: true, start: 1000 + i * 20000, n: 40, land: rough(120, 160), pose: scene === 'wild' ? joints(0.4, 0.3, 0.4) : null }).example.key);
+    assert.equal(seen.size, 1, scene + ' ' + [...seen]);
     B.pick('', 'auto');
   }
 });

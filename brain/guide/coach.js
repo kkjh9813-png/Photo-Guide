@@ -10,6 +10,7 @@ export const RULE = {
   level: 86, // 바로 위에서 찍을 때 이만큼은 눕혀야 반듯하다
   face: 0.3, // 얼굴 너비가 화면의 이만큼을 넘으면 너무 가깝다 (2배 줌보다 넓을 때)
   tele: 1.8,
+  selfie: 0.42, // 셀카에서 얼굴 너비가 이만큼을 넘으면 코가 커 보일 만큼 가깝다
   body: 12, // 전신을 찍을 때 폰이 이보다 아래를 보면 다리가 짧아 보인다
   eye: 22, // 상반신을 이보다 위나 아래에서 찍으면 얼굴 모양이 달라진다
   building: -12, // 건물을 찍을 때 폰이 이보다 위를 보면 건물이 모여 보인다
@@ -50,6 +51,8 @@ function person(l, use, faces, zoom, down) {
 }
 // x: { scene, use, items, body, faces, zoom, down }. down은 폰이 아래를 보는 각도이고 모르면 null
 export function coach(x) {
+  if (x.scene === 'selfie')
+    return Math.max(0, ...x.faces.map((f) => f[2])) > RULE.selfie ? say('near', '너무 가까우면 코가 커 보여요. 팔을 쭉 뻗어보세요') : null;
   if (STORIES[x.scene]?.[x.use]?.down) return null; // 각도를 정해 둔 구도는 stories.js가 안내한다
   if (x.scene === 'cafe') return food(x.items, x.down, x.use);
   if (x.scene === 'person') return person(x.body, x.use, x.faces, x.zoom, x.down);

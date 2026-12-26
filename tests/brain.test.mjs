@@ -77,7 +77,7 @@ test('찍기 전에도 어두우면 알려 준다', () => assert.match(run({ lan
 test('밝으면 빛 안내가 없다', () => assert.equal(run({}).light, ''));
 test('예시 그림이 모두 있다', () => {
   const keys = Object.keys(EXAMPLES);
-  assert.equal(keys.length, 127);
+  assert.equal(keys.length, 143);
   for (const k of keys) assert.ok(fs.existsSync(new URL(`../App/Assets.xcassets/Examples/${k}.imageset/${k}.png`, import.meta.url)), k);
   assert.equal(run({ things: [cup(0.3, 0.05, 0.4, 0.4)] }).example.key, 'cafe-center');
   assert.equal(run({ pose: joints(0.3, 0.1, 0.8) }).example.key, 'person-full');
@@ -183,7 +183,7 @@ const pick = (scene, mode, more) => {
 };
 test('메뉴의 모든 구도에 예시 그림과 조언이 있다', () => {
   const menu = JSON.parse(B.menu());
-  assert.deepEqual(menu.map((s) => s.name), ['즉석 구도', '인물', '자연+인물', '도시+인물', '실내', '자연·풍경', '도시풍경', '도시+자연', '도시·건물', '카페', '일반']);
+  assert.deepEqual(menu.map((s) => s.name), ['즉석 구도', '셀카', '인물', '자연+인물', '도시+인물', '실내', '자연·풍경', '도시풍경', '도시+자연', '도시·건물', '카페', '일반']);
   for (const s of menu)
     for (const m of s.modes)
       if (m.key !== 'auto') for (const f of [MORE, EXAMPLES]) assert.ok(f[`${s.key}-${m.key}`]?.length > 1, s.key + '-' + m.key);
@@ -233,50 +233,46 @@ test('각도를 정해 둔 구도는 폰 기울기를 보고 안내한다', () =
   assert.match(pick('person', 'low', { pose, down: 20 }).text, /무릎 높이/);
   assert.match(pick('person', 'low', { pose, down: -50 }).text, /너무 올려다보고/);
 });
-test('자동은 찍을 때마다 다른 구도를 권하고 다시 처음으로 돌아온다', () => {
-  const round = (more, first, times = 4) => {
-    const seen = [run(more).example.key];
-    for (let i = 0; i < times; i++) {
-      B.shot();
-      seen.push(run({ ...more, keep: true, start: 1e5 * (i + 1) }).example.key);
-    }
-    assert.equal(seen[0], first);
-    return seen;
-  };
-  const cups = round({ things: [cup(0.3, 0.3, 0.4, 0.4)] }, 'cafe-center', 7);
-  assert.deepEqual(cups, ['center', 'close', 'crop', 'thirds', 'glow', 'side', 'shadow', 'center'].map((k) => 'cafe-' + k));
-  assert.equal(new Set(round({ pose: joints(0.5, 0.15, 0.7) }, 'person-full')).size, 5);
-  assert.ok(new Set(round({ land: sea(120, 160, 0.6), city: sea(180, 240, 0.6) }, 'land-sky')).size >= 3);
-});
-test('새로 권하는 구도의 이름을 알려 준다', () => {
-  const more = { things: [cup(0.3, 0.3, 0.4, 0.4)] };
-  run(more);
-  B.shot();
-  assert.match(run({ ...more, keep: true, n: 8, start: 9000 }).tip, /이번엔 '확대' 구도로/);
-  assert.doesNotMatch(run({ ...more, keep: true, n: 8, start: 30000 }).tip, /이번엔/);
-});
-test('직접 고른 구도는 찍어도 바뀌지 않는다', () => {
-  const things = [cup(0.3, 0.3, 0.4, 0.4)];
-  B.begin('live', '');
-  B.pick('cafe', 'thirds');
-  run({ things, keep: true });
-  B.shot();
-  const o = run({ things, keep: true, start: 9000 });
+test('사진을 찍고 시간이 지나도 같은 화면이면 구도를 바꾸지 않는다', () => {
+  for (const [more, first] of [
+    [{ things: [cup(0.3, 0.3, 0.4, 0.4)] }, 'cafe-center'],
+    [{ pose: joints(0.5, 0.15, 0.7) }, 'person-full'],
+    [{ land: sea(120, 160, 0.6), city: sea(180, 240, 0.6) }, 'land-sky'],
+    [{ ...wall(), place: HOME }, 'room-center'],
+  ]) {
+    assert.equal(run(more).example.key, first);
+    for (let i = 1; i < 6; i++) assert.equal(run({ ...more, keep: true, start: i * 20000 }).example.key, first);
+  }
   B.pick('', '');
-  assert.equal(o.example.key, 'cafe-thirds');
 });
-test('확대한 다음 넓은 구도를 권할 때는 1배로 되돌린다', () => {
-  const more = { land: sea(120, 160, 0.6), city: sea(180, 240, 0.6), keep: true, zoom: 2 };
+test('화면에 보이는 것이나 폰 각도에 맞춰 가장 어울리는 구도를 고른다', () => {
+  // 처음 고를 때는 이미 알려진 단서로, 보던 중에는 더 어울리는 것이 이어질 때 바꾼다
+  const go = (scene, more, key) => {
+    B.begin('live', '');
+    B.pick(scene, 'auto');
+    run({ ...more, keep: true });
+    const o = run({ ...more, keep: true, start: 4000, n: 60 });
+    B.pick('', '');
+    assert.equal(o.example.key, key, `${scene}: ${o.text}`);
+    return o;
+  };
+  const things = [cup(0.3, 0.3, 0.4, 0.4)];
+  go('cafe', { things, zoom: 2, down: 40 }, 'cafe-close');
+  go('land', { place: { outdoor: 0.9, road: 0.8 }, zoom: 1 }, 'land-road');
+  go('person', { pose: joints(0.5, 0.15, 0.7), down: 40 }, 'person-high');
+  go('land', { zoom: 3 }, 'land-tele');
+});
+test('잠깐 스친 것으로는 구도를 바꾸지 않고, 바꾸면 이름을 알려 준다', () => {
   B.begin('live', '');
   B.pick('land', 'auto');
-  run({ ...more, zoom: 1 });
-  B.shot();
-  assert.equal(run({ ...more, start: 9000 }).example.key, 'land-tele');
-  B.shot();
-  const o = run({ ...more, start: 20000 });
+  const road = { place: { outdoor: 0.9, road: 0.8 }, keep: true };
+  run({ keep: true });
+  assert.equal(run({ ...road, start: 4000, n: 12 }).example.key, 'land-sky');
+  const o = run({ ...road, start: 5300, n: 45 });
+  assert.equal(o.example.key, 'land-road');
+  assert.match(o.tip, /지금은 '.+' 구도가 잘 어울려요/);
+  assert.doesNotMatch(run({ ...road, start: 20000, n: 20 }).tip, /지금은 '/);
   B.pick('', '');
-  assert.equal(o.zoom, 1);
-  assert.match(o.text, /1배로/);
 });
 
 // 실내
@@ -322,15 +318,4 @@ test('실내 구도는 줌이나 누를 곳을 알려 준다', () => {
   const o = run({ land, city, before: () => (B.pick('room', 'corner'), B.tap(0.25, 0.5)) });
   B.pick('', '');
   assert.match(o.text, /왼쪽/); // 모서리가 왼쪽에 있으면 폰을 왼쪽으로 돌려 가운데에 둔다
-});
-test('실내도 찍을 때마다 다른 구도를 권한다', () => {
-  const seen = [run({ ...wall(), place: HOME }).example.key];
-  for (let i = 0; i < 5; i++) {
-    B.shot();
-    seen.push(run({ ...wall(), place: HOME, low: 1, zoom: 2, keep: true, start: 1e5 * (i + 1) }).example.key);
-    if (['room-corner', 'room-window', 'room-door'].includes(seen.at(-1))) run({ ...wall(), place: HOME, keep: true, start: 1e5 * (i + 1) + 5e3 });
-    B.tap(0.5, 0.5);
-    run({ ...wall(), place: HOME, zoom: 2, low: 1, keep: true, start: 1e5 * (i + 1) + 9e3 });
-  }
-  assert.ok(new Set(seen).size >= 5, seen.join());
 });

@@ -39,7 +39,7 @@ jobs:
           zip -qry PhotoGuide.ipa Payload
           ls -lh PhotoGuide.ipa
           file "$APP/PhotoGuide"
-          for k in CFBundleIdentifier CFBundleDisplayName CFBundleVersion MinimumOSVersion DTSDKName NSCameraUsageDescription NSPhotoLibraryAddUsageDescription CFBundleIcons; do echo "$k = $(plutil -extract $k json -o - "$APP/Info.plist" 2>/dev/null || plutil -extract $k raw "$APP/Info.plist")"; done
+          for k in CFBundleIdentifier CFBundleDisplayName CFBundleVersion MinimumOSVersion DTSDKName NSCameraUsageDescription NSPhotoLibraryAddUsageDescription NSPhotoLibraryUsageDescription CFBundleIcons; do echo "$k = $(plutil -extract $k json -o - "$APP/Info.plist" 2>/dev/null || plutil -extract $k raw "$APP/Info.plist")"; done
           ls "$APP"
       - uses: actions/upload-artifact@v5
         with:
@@ -57,12 +57,19 @@ jobs:
           xcrun simctl install "$ID" sim/Build/Products/Debug-iphonesimulator/PhotoGuide.app
           xcrun simctl privacy "$ID" grant camera com.photoguide.camera || true
           xcrun simctl privacy "$ID" grant photos-add com.photoguide.camera || true
+          xcrun simctl privacy "$ID" grant photos com.photoguide.camera || true
           (sleep 150; xcrun simctl terminate "$ID" com.photoguide.camera) > /dev/null 2>&1 &
           xcrun simctl launch --console-pty "$ID" com.photoguide.camera -selfcheck "$PWD/tests/photos" > check.log 2>&1 || true
           grep -E "CHECK|오류|못함|Fatal|error|crash|constraint" check.log | head -150
           CARD="$(xcrun simctl get_app_container "$ID" com.photoguide.camera data)/tmp/card.jpg"
           if [ -f "$CARD" ]; then echo "CARD $(base64 -i "$CARD" | tr -d '\n' | fold -w 4000 | tr '\n' ' ')" | tr ' ' '\n' | sed 's/^/CARD:/'; fi # 설명 카드 화면. 눈으로 볼 때 쓴다
           grep -q "CHECK DONE 실패 0개" check.log
+      - name: 갤러리와 함께 지우기 확인
+        run: |
+          ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([x for v in json.load(sys.stdin)['devices'].values() for x in v][0]['udid'])")
+          xcodebuild test -project PhotoGuide.xcodeproj -scheme DeleteTests -destination "id=$ID" -derivedDataPath sim \
+            CODE_SIGNING_ALLOWED=NO > ui.log 2>&1 || { grep -E "error:|Failing|failed" ui.log | sort -u | head -30; exit 1; }
+          grep -E "Test Case.*passed" ui.log
       - name: 맥에서 사람 인식 확인
         continue-on-error: true
         run: |

@@ -1,4 +1,5 @@
 #if DEBUG
+import Photos
 import UIKit
 
 /// 클라우드의 가상 아이폰에서만 도는 점검. 설치하는 앱(Release)에는 들어가지 않는다
@@ -22,6 +23,7 @@ enum SelfCheck {
         menus(screen.view)
         card(screen.view)
         brain()
+        linking()
         let album = album()
         let guide = Guide()
         guard let image = UIImage(named: "cafe-center") else { return finish() }
@@ -63,6 +65,58 @@ enum SelfCheck {
                     log(box?.title == "이미 저장한 사진이에요", "이미 저장한 사진은 물어봄")
                     if let box { box.dismiss(animated: false, completion: then) } else { then() }
                 }
+            }
+        }
+    }
+
+    /// 갤러리가 취소, 거절, 실패로 답하면 앱의 사진이 남고, 지웠다고 답하면 함께 지워지는지 본다
+    private static func linking() {
+        final class Fake: Gallery {
+            var next = Answer.cancelled, asked: [String] = []
+            override func save(_ files: [URL], done: @escaping ([String]?) -> Void) { done(files.map { "g-" + $0.lastPathComponent }) }
+            override func erase(_ ids: [String], done: @escaping (Answer) -> Void) {
+                asked = ids
+                done(next)
+            }
+        }
+        let fake = Fake(), album = AlbumStore(gallery: fake)
+        album.removeAll()
+        for _ in 0..<3 { _ = album.add(Data([1]), scene: "free") }
+        let new = album.shots[0], other = album.shots[1], plain = album.shots[2]
+        album.save([new, other]) { _ in }
+        for (answer, want) in [(Gallery.Answer.cancelled, AlbumStore.Deleted.cancelled), (.denied, .denied), (.failed, .failed)] {
+            fake.next = answer
+            album.delete([new]) { log($0 == want && album.shots.count == 3, "갤러리 \(answer): 앱의 사진이 남음") }
+        }
+        let again = AlbumStore(gallery: fake) // 앱을 다시 켜도 짝을 기억하는지
+        fake.next = .done(missing: 0)
+        fake.asked = []
+        again.delete([plain]) { log($0 == .done(left: 0) && fake.asked.isEmpty && again.shots.count == 2, "저장하지 않은 사진은 갤러리에 묻지 않고 지움") }
+        again.delete([new]) { log($0 == .done(left: 0) && fake.asked.count == 1 && again.shots.map(\.id) == [other.id] && again.linked(other), "고른 사진 한 장만 갤러리와 함께 지움: \(fake.asked)") }
+        again.removeAll()
+    }
+
+    // MARK: 아이폰의 삭제 확인 창 (tests/ui/DeleteTests.swift가 버튼을 누른다)
+
+    static var deleteWanted: Bool { ProcessInfo.processInfo.arguments.contains("-deletecheck") }
+    static func deleting(on screen: UIViewController) {
+        guard !started, let data = UIImage(named: "cafe-center")?.jpegData(compressionQuality: 0.9) else { return }
+        started = true
+        let label = UILabel(frame: CGRect(x: 0, y: 200, width: 400, height: 40))
+        label.textColor = .white
+        screen.view.addSubview(label)
+        let album = AlbumStore()
+        album.removeAll()
+        _ = album.add(data, scene: "free")
+        // 갤러리의 전체 장수를 처음과 견준다. 다른 사진까지 지웠다면 음수가 된다
+        func total() -> Int { PHAsset.fetchAssets(with: nil).count }
+        let before = total()
+        func state(_ name: String) { label.text = "\(name) 앱 \(album.shots.count) 갤러리 \(total() - before)" }
+        album.save(album.shots) { ok in
+            guard ok else { return label.text = "저장 실패" }
+            album.delete(album.shots) { _ in
+                state("취소 뒤")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { album.delete(album.shots) { _ in state("삭제 뒤") } }
             }
         }
     }
@@ -160,6 +214,7 @@ enum SelfCheck {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
             let kept = AlbumStore()
             log(kept.shots.count == 1 && kept.shots[0].saved, "찍은 사진 자동 저장")
+            log(kept.shots.first.map(kept.linked) == true, "저장한 사진의 갤러리 번호를 기억함")
             kept.removeAll()
             log(AlbumStore().shots.isEmpty, "저장한 사진 파일도 지워짐")
             finish()

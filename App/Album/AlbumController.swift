@@ -150,8 +150,8 @@ final class AlbumController: UIViewController {
         if let shot { add("저장", main: true) { $0.album.now(shot).saved ? $0.saveAgain(shot) : $0.save([shot]) } }
         if many { add("모두 저장") { $0.save($0.album.shots.filter { !$0.saved }) } }
         add("Claude에 묻기", main: shot == nil) { $0.ask() }
-        if shot != nil { add("삭제") { $0.confirm("이 사진을 지울까요?", "삭제") { $0.removeOne() } } }
-        if many { add("모두 삭제") { $0.confirm("앱에 있는 사진을 모두 지울까요?", "모두 삭제") { $0.removeEvery() } } }
+        if shot != nil { add("삭제") { $0.confirm("이 사진을 지울까요?", "삭제", [shot]) } }
+        if many { add("모두 삭제") { $0.confirm("앱에 있는 사진을 모두 지울까요?", "모두 삭제", $0.album.shots) } }
     }
 
     private func add(_ title: String, main: Bool = false, _ run: @escaping (AlbumController) -> Void) {
@@ -179,7 +179,7 @@ final class AlbumController: UIViewController {
                 self.buildTools()
                 self.message.brief("사진 앱에 \(list.count)장 저장했어요")
             } else {
-                self.message.brief("저장하지 못했어요", "설정 > 앱 > Photo Guide > 사진에서 '사진 추가만'을 허용해주세요", seconds: 4)
+                self.message.brief("저장하지 못했어요", "설정 > 앱 > Photo Guide > 사진에서 접근을 허용해주세요", seconds: 4)
             }
         }
     }
@@ -207,21 +207,49 @@ final class AlbumController: UIViewController {
         present(sheet, animated: true)
     }
 
-    private func confirm(_ question: String, _ action: String, _ run: @escaping (AlbumController) -> Void) {
-        let box = UIAlertController(title: question, message: "사진 앱에 저장하지 않은 사진은 되돌릴 수 없어요", preferredStyle: .alert)
+    private func confirm(_ question: String, _ action: String, _ list: [AlbumStore.Shot]) {
+        guard !list.contains(where: { album.saving.contains($0.id) }) else { return message.brief("저장하는 중이에요", "잠시 뒤에 다시 눌러주세요") }
+        var words: [String] = []
+        if list.contains(where: album.linked) { words.append("갤러리(사진 앱)에서도 함께 지워요. 아이폰이 한 번 더 물어봐요.") }
+        let old = list.filter(album.unlinked).count
+        if old > 0 { words.append("이전 버전에서 저장한 \(old)장은 갤러리에 남아요.") }
+        if list.contains(where: { !album.now($0).saved }) { words.append("사진 앱에 저장하지 않은 사진은 되돌릴 수 없어요.") }
+        let box = UIAlertController(title: question, message: words.joined(separator: "\n"), preferredStyle: .alert)
         box.addAction(UIAlertAction(title: "취소", style: .cancel))
-        box.addAction(UIAlertAction(title: action, style: .destructive) { [weak self] _ in if let self { run(self) } })
+        box.addAction(UIAlertAction(title: action, style: .destructive) { [weak self] _ in self?.remove(list) })
         present(box, animated: true)
     }
 
-    private func removeOne() {
-        guard let shot, let i = album.shots.firstIndex(where: { $0.id == shot.id }) else { return }
-        album.remove(shot)
-        if album.shots.isEmpty { close() } else { open(album.shots[min(i, album.shots.count - 1)]) }
+    private func remove(_ list: [AlbumStore.Shot]) {
+        let place = album.shots.firstIndex { $0.id == shot?.id } ?? 0
+        album.delete(list) { [weak self] answer in
+            guard let self else { return }
+            switch answer {
+            case .done: self.removed(place)
+            case .cancelled: self.message.brief("지우지 않았어요", "앱과 갤러리에 그대로 있어요")
+            case .failed: self.message.brief("지우지 못했어요", "앱과 갤러리에 그대로 있어요. 잠시 뒤에 다시 해주세요", seconds: 4)
+            case .denied: self.askAccess(list, place)
+            }
+        }
     }
-    private func removeEvery() {
-        album.removeAll()
-        close()
+
+    private func removed(_ place: Int) {
+        if album.shots.isEmpty { close() } else { open(album.shots[min(place, album.shots.count - 1)]) }
+    }
+
+    /// 갤러리 권한이 없으면 앱에서만 지울지 물어본다
+    private func askAccess(_ list: [AlbumStore.Shot], _ place: Int) {
+        let box = UIAlertController(title: "갤러리에서는 지울 수 없어요", message: "함께 지우려면 설정 > 앱 > Photo Guide > 사진에서 '전체 접근'을 허용해주세요", preferredStyle: .alert)
+        box.addAction(UIAlertAction(title: "설정 열기", style: .default) { _ in
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        })
+        box.addAction(UIAlertAction(title: "앱에서만 지우기", style: .destructive) { [weak self] _ in
+            guard let self else { return }
+            list.forEach(self.album.remove)
+            self.removed(place)
+        })
+        box.addAction(UIAlertAction(title: "취소", style: .cancel))
+        present(box, animated: true)
     }
 
     private func close() {

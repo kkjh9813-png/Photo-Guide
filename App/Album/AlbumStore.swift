@@ -1,5 +1,4 @@
 import ImageIO
-import Photos
 import UIKit
 
 /// 찍은 사진 보관. 이 앱만 볼 수 있는 폴더에 두고, 폰이 잠기면 암호화되며, iCloud 백업에서도 뺀다
@@ -25,8 +24,11 @@ final class AlbumStore {
     private(set) var shots: [Shot] = [] // 새 사진이 앞
     private(set) var saving: Set<Int> = [] // 지금 사진 앱에 저장하는 중인 사진. 겹쳐 저장하지 않게 한다
     private let folder: URL
+    private let gallery: Gallery
+    private var links: [String: [String]] = [:]
 
-    init() {
+    init(gallery: Gallery = Gallery()) {
+        self.gallery = gallery
         var place = URL.applicationSupportDirectory.appending(path: "shots", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: place, withIntermediateDirectories: true,
                                                  attributes: [.protectionKey: FileProtectionType.complete])
@@ -36,6 +38,7 @@ final class AlbumStore {
         folder = place
         let names = (try? FileManager.default.contentsOfDirectory(atPath: place.path)) ?? []
         shots = names.compactMap(Shot.init(name:)).sorted { $0.id > $1.id }
+        readLinks()
     }
 
     /// 저장하면 파일 이름이 바뀌므로 번호로 지금 이름을 찾는다
@@ -55,9 +58,11 @@ final class AlbumStore {
         return true
     }
 
+    /// 앱에서만 지운다
     func remove(_ shot: Shot) {
         try? FileManager.default.removeItem(at: file(shot))
         shots.removeAll { $0.id == shot.id }
+        if links.removeValue(forKey: "\(shot.id)") != nil { writeLinks() }
     }
     func removeAll() { shots.forEach(remove) }
 
@@ -72,28 +77,58 @@ final class AlbumStore {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
 
-    /// 사진 앱에 저장한다. 사진 앱을 읽는 권한은 요청하지 않는다
+    /// 사진 앱에 저장하고, 나중에 함께 지울 수 있게 갤러리 번호를 적어 둔다
     func save(_ list: [Shot], done: @escaping (Bool) -> Void) {
-        let files = list.map { file($0) }
         saving.formUnion(list.map(\.id))
-        let finish = { (ok: Bool) in
-            if ok { self.markSaved(list) }
-            self.saving.subtract(list.map(\.id))
-            done(ok)
-        }
-        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
-            guard status == .authorized || status == .limited else {
-                DispatchQueue.main.async { finish(false) }
-                return
+        gallery.save(list.map { file($0) }) { ids in
+            if let ids {
+                for (shot, id) in zip(list, ids) where !id.isEmpty { self.links["\(shot.id)", default: []].append(id) }
+                self.writeLinks()
+                self.markSaved(list)
             }
-            PHPhotoLibrary.shared().performChanges({
-                for file in files {
-                    PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: file, options: nil)
-                }
-            }, completionHandler: { ok, _ in
-                DispatchQueue.main.async { finish(ok) }
-            })
+            self.saving.subtract(list.map(\.id))
+            done(ids != nil)
         }
+    }
+
+    // MARK: 갤러리와 함께 지우기
+
+    enum Deleted: Equatable {
+        case done(left: Int) // left: 갤러리에 남은 사진 수
+        case cancelled, denied, failed
+    }
+
+    /// 갤러리에 있는 같은 사진을 먼저 지우고, 그것이 끝나야 앱의 사진을 지운다. 취소하거나 실패하면 아무것도 지우지 않는다
+    func delete(_ list: [Shot], done: @escaping (Deleted) -> Void) {
+        let ids = list.flatMap { links["\($0.id)"] ?? [] }, old = list.filter(unlinked).count
+        let finish = { (left: Int) in
+            list.forEach(self.remove)
+            done(.done(left: left))
+        }
+        guard !ids.isEmpty else { return finish(old) }
+        gallery.erase(ids) { answer in
+            switch answer {
+            case .done(let missing): finish(old + missing)
+            case .cancelled: done(.cancelled)
+            case .denied: done(.denied)
+            case .failed: done(.failed)
+            }
+        }
+    }
+
+    func linked(_ shot: Shot) -> Bool { links["\(shot.id)"] != nil }
+    /// 갤러리에 저장했지만 번호를 모르는 사진 (이 기능이 생기기 전에 저장한 것)
+    func unlinked(_ shot: Shot) -> Bool { now(shot).saved && !linked(shot) }
+
+    /// 앱의 사진 번호 -> 갤러리 번호들. 사진 파일 이름은 그대로 두려고 따로 적는다
+    private var linkFile: URL { folder.appending(path: "links.json") }
+    private func readLinks() {
+        guard let data = try? Data(contentsOf: linkFile), let all = try? JSONDecoder().decode([String: [String]].self, from: data) else { return }
+        links = all
+    }
+    private func writeLinks() {
+        guard let data = try? JSONEncoder().encode(links) else { return }
+        try? data.write(to: linkFile, options: [.atomic, .completeFileProtection])
     }
 
     private func markSaved(_ list: [Shot]) {

@@ -84,6 +84,7 @@ GitHub에 올리면 자동으로 빌드한다. 올리지 않고 다시 만들려
 | 화면 배치, 손동작, 버튼으로 촬영 | `App/Screen/CameraController.swift` |
 | 줌 줄, 구도 줄, 안내 문구 모양, 초점 네모, 셔터, 예시 카드 | `App/Screen/` 의 각 파일 |
 | 사진 보관, 사진 앱에 저장 | `App/Album/AlbumStore.swift` |
+| 갤러리와 함께 지우기, 사진 권한 | `App/Album/Gallery.swift`, 권한 문구는 `project.yml` |
 | 사진 보기 화면, 삭제, Claude에 묻기 | `App/Album/AlbumController.swift` |
 | 사람과 물건 찾기 | `App/Guide/Eyes.swift` |
 | 인물·카페·풍경·건물·일반 안내 규칙과 문구 | `brain/guide/` 의 각 파일 |

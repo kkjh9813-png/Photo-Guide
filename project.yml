@@ -37,8 +37,33 @@ targets:
         CFBundleDevelopmentRegion: ko
         NSCameraUsageDescription: 구도를 안내하고 사진을 찍으려면 카메라가 필요해요. 영상은 폰 밖으로 나가지 않아요.
         NSPhotoLibraryAddUsageDescription: 찍은 사진을 사진 앱에 저장해요. 다른 사진은 보지 않아요.
+        NSPhotoLibraryUsageDescription: 앱에서 지운 사진을 갤러리에서도 함께 지워요. 이 앱이 저장한 사진만 찾고, 사진은 폰 밖으로 나가지 않아요.
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+  # 갤러리와 함께 지우기를 가상 아이폰에서 눌러 보는 검사. 설치하는 앱에는 들어가지 않는다
+  DeleteTests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources: [tests/ui]
+    dependencies:
+      - target: PhotoGuide
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.photoguide.camera.deletetests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PhotoGuide
+schemes:
+  DeleteTests:
+    build:
+      targets:
+        PhotoGuide: all
+        DeleteTests: [test]
+    test:
+      config: Debug
+      targets: [DeleteTests]

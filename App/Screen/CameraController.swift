@@ -53,6 +53,7 @@ final class CameraController: UIViewController {
     #if DEBUG
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        if SelfCheck.deleteWanted { return SelfCheck.deleting(on: self) }
         if SelfCheck.wanted, presentedViewController == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { SelfCheck.run(on: self) } }
     }
     #endif
@@ -285,7 +286,7 @@ final class CameraController: UIViewController {
             self.refreshCount()
             guard !ok, !self.toldSaveFail, !self.showingAlbum else { return }
             self.toldSaveFail = true // 찍을 때마다 되풀이하지 않는다
-            self.message.brief("사진 앱에 저장하지 못했어요", "설정 > 앱 > Photo Guide > 사진에서 '사진 추가만'을 허용해주세요", seconds: 4)
+            self.message.brief("사진 앱에 저장하지 못했어요", "설정 > 앱 > Photo Guide > 사진에서 접근을 허용해주세요", seconds: 4)
         }
         refreshThumb()
     }

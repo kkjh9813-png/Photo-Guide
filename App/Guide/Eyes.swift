@@ -23,12 +23,35 @@ final class Eyes {
         if model == nil { print("물건 인식 모델을 열지 못함") }
     }
 
+    /// 가상 아이폰에는 인식용 칩이 없어서 일반 연산으로 돌린다. 실제 폰에서는 아무 일도 하지 않는다
+    private static func useCPU(_ request: VNRequest) {
+        #if targetEnvironment(simulator)
+        guard let stages = try? request.supportedComputeStageDevices else { return }
+        for (stage, devices) in stages {
+            if let cpu = devices.first(where: { if case .cpu = $0 { return true } else { return false } }) { request.setComputeDevice(cpu, for: stage) }
+        }
+        #endif
+    }
+
+    #if DEBUG
+    /// 점검용: 눈 윤곽점
+    func eyePoints(_ buffer: CVPixelBuffer) -> String {
+        let request = VNDetectFaceLandmarksRequest()
+        Self.useCPU(request)
+        try? VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up, options: [:]).perform([request])
+        guard let face = request.results?.first, let eye = face.landmarks?.leftEye else { return "없음" }
+        return "\(face.landmarks?.confidence ?? -1) \(face.landmarks?.allPoints?.pointCount ?? 0)점 " + eye.normalizedPoints.map { String(format: "(%.3f,%.3f)", Double($0.x), Double($0.y)) }.joined()
+    }
+    #endif
+
     /// 가장 크게 보이는 사람의 관절 [x, y, 확신]. 없으면 nil
     func body(_ buffer: CVPixelBuffer) -> [[Double]]? {
         let request = VNDetectHumanBodyPoseRequest()
+        Self.useCPU(request)
         do {
             try VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up, options: [:]).perform([request])
         } catch {
+            print("관절을 찾지 못함:", error)
             return nil
         }
         var best: (size: Double, points: [[Double]])?
@@ -50,6 +73,7 @@ final class Eyes {
     /// 눈을 감았는지는 두 가지 방법으로 재고 둘이 같을 때만 믿는다
     func faces(_ buffer: CVPixelBuffer, blink: Bool) -> [[Double]] {
         let request = VNDetectFaceLandmarksRequest()
+        Self.useCPU(request)
         do {
             try VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up, options: [:]).perform([request])
         } catch {

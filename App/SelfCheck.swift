@@ -78,6 +78,7 @@ enum SelfCheck {
             let things = eyes.things(buffer), body = eyes.body(buffer), faces = eyes.faces(buffer, blink: true)
             print("CHECK PHOTO", name, "물건", things.prefix(4).map { $0.map { String(format: "%.3f", $0) }.joined(separator: " ") })
             print("CHECK PHOTO", name, "관절", body?.map { String(format: "%.2f,%.2f,%.1f", $0[0], $0[1], $0[2]) }.joined(separator: " ") ?? "없음")
+            print("CHECK PHOTO", name, "눈 윤곽", eyes.eyePoints(buffer))
             print("CHECK PHOTO", name, "얼굴", faces.map { $0.map { String(format: "%.2f", $0) }.joined(separator: " ") })
             guard let small = Pixels.small(buffer, area: Config.landPixels), let sharp = Pixels.small(buffer, area: Config.checkPixels) else { continue }
             let notes = brain.check(sharp: sharp, small: small, faces: faces).map(\.key)

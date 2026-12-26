@@ -1,4 +1,5 @@
 #if DEBUG
+import AVFoundation
 import CoreImage
 import ImageIO
 import Photos
@@ -325,21 +326,51 @@ enum SelfCheck {
             guard CGImageDestinationFinalize(target) else { return nil }
             return depth ? deepen(image, turn) : out as Data
         }
-        // 가운데만 가까운 깊이를 사진에 함께 담는다
+        // 가운데만 가까운 깊이를 사진에 함께 담는다. 몇 가지 방법 가운데 아이폰이 읽을 수 있는 것을 쓴다
         func deepen(_ image: CGImage, _ turn: Int) -> Data? {
-            let dw = 400, dh = 300
-            var near = [Float](repeating: 0.2, count: dw * dh)
+            let dw = 400, dh = 300, row = dw * 2
+            var near = [Float16](repeating: 0.2, count: dw * dh)
             for y in 75..<225 { for x in 100..<300 { near[y * dw + x] = 2 } }
             let bytes = near.withUnsafeBytes { Data($0) }
-            let depth = CIImage(bitmapData: bytes, bytesPerRow: dw * 4, size: CGSize(width: dw, height: dh), format: .Lf, colorSpace: nil)
-            let picture = CIImage(cgImage: image).settingProperties([kCGImagePropertyOrientation as String: turn])
-            let made = CIContext().jpegRepresentation(of: picture, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [.disparityImage: depth])
-            if turn == 1 {
-                let source = made.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
-                let extra = source.flatMap { CGImageSourceCopyAuxiliaryDataInfoAtIndex($0, 0, kCGImageAuxiliaryDataTypeDisparity) as? [CFString: Any] }
-                print("CHECK 깊이 사진", made?.count ?? 0, extra?[kCGImageAuxiliaryDataInfoDataDescription] ?? "깊이 없음")
+            let shape: [CFString: Any] = [kCGImagePropertyPixelFormat: kCVPixelFormatType_DisparityFloat16, kCGImagePropertyWidth: dw, kCGImagePropertyHeight: dh, kCGImagePropertyBytesPerRow: row]
+            let note = CGImageMetadataCreateMutable()
+            CGImageMetadataRegisterNamespaceForPrefix(note, "http://ns.apple.com/depthData/1.0/" as CFString, "depthData" as CFString, nil)
+            for (key, value) in [("Accuracy", "relative"), ("Filtered", "true"), ("Quality", "high"), ("DepthDataVersion", "65538")] {
+                if !CGImageMetadataSetValueWithPath(note, nil, "depthData:\(key)" as CFString, value as CFString) { print("CHECK 깊이 설명 못 씀", key) }
             }
-            return made
+            var info: [CFString: Any] = [kCGImageAuxiliaryDataInfoData: bytes, kCGImageAuxiliaryDataInfoDataDescription: shape]
+            func write(_ kind: CFString, _ extra: [AnyHashable: Any]) -> Data? {
+                let out = NSMutableData()
+                guard let target = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return nil }
+                CGImageDestinationAddImage(target, image, [kCGImagePropertyOrientation: turn] as CFDictionary)
+                CGImageDestinationAddAuxiliaryDataInfo(target, kind, extra as CFDictionary)
+                return CGImageDestinationFinalize(target) ? out as Data : nil
+            }
+            var made: [(String, Data?)] = [("그대로", write(kCGImageAuxiliaryDataTypeDisparity, info))]
+            info[kCGImageAuxiliaryDataInfoMetadata] = note
+            made.append(("설명과 함께", write(kCGImageAuxiliaryDataTypeDisparity, info)))
+            do {
+                let depth = try AVDepthData(fromDictionaryRepresentation: info)
+                var kind: NSString?
+                let extra = depth.dictionaryRepresentation(forAuxiliaryDataType: &kind)
+                if let extra, let kind { made.append(("깊이 자료", write(kind, extra))) }
+                let picture = CIImage(cgImage: image).settingProperties([kCGImagePropertyOrientation as String: turn])
+                made.append(("그림 도구", CIContext().jpegRepresentation(of: picture, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [.avDepthData: depth])))
+            } catch { print("CHECK 깊이 자료 오류", error) }
+            var best: Data?
+            for (name, data) in made {
+                let source = data.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+                let has = source.map { CGImageSourceCopyAuxiliaryDataInfoAtIndex($0, 0, kCGImageAuxiliaryDataTypeDisparity) != nil } ?? false
+                let filter = data.flatMap { CIContext().depthBlurEffectFilter(forImageData: $0, options: nil) }
+                if turn == 1 { print("CHECK 깊이 사진 \(name): 크기 \(data?.count ?? 0) 깊이 \(has) 흐림 도구 \(filter != nil) 결과 \(filter?.outputImage?.extent ?? .zero)") }
+                if best == nil, has, filter?.outputImage != nil { best = data }
+            }
+            if turn == 1 {
+                let flat = CIImage(bitmapData: bytes, bytesPerRow: row, size: CGSize(width: dw, height: dh), format: .Lh, colorSpace: nil)
+                let filter = CIContext().depthBlurEffectFilter(for: CIImage(cgImage: image), disparityImage: flat, portraitEffectsMatte: nil, orientation: .up, options: nil)
+                print("CHECK 깊이 따로 넣기: 흐림 도구 \(filter != nil) 결과 \(filter?.outputImage?.extent ?? .zero)")
+            }
+            return best ?? made.compactMap(\.1).last
         }
         /// 보이는 방향으로 세운 그림의 화소. 자리는 0~1
         func look(_ data: Data) -> (size: CGSize, red: (Double, Double) -> Bool, rough: (Double, Double) -> Double)? {

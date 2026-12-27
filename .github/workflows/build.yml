@@ -43,11 +43,6 @@ jobs:
           case "$(sw_vers -productVersion)" in 15.*) sudo xcode-select -s /Applications/Xcode_26.3.app ;; esac
           sw_vers -productVersion; uname -m; xcodebuild -version
           xcodebuild -version | grep -q "^Xcode 26"
-      - name: 가상 아이폰 미리 켜기
-        run: |
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if x['name']=='iPhone 17']; print(d[-1]['udid'])")
-          echo "ID=$ID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$ID"
       - name: 구도 판단 코드 묶기
         run: npx --yes esbuild@0.25.0 brain/main.js --bundle --format=iife --charset=utf8 --target=es2020 --outfile=App/Resources/brain.js
       - name: Xcode 프로젝트 만들기
@@ -66,6 +61,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 \
             || { grep -E "error:|BUILD FAILED" build.log | sort -u | head -60; tail -30 build.log; exit 1; }
           grep -E "warning:.*App/" build.log | sort -u | head -30 || true
+      - name: 가상 아이폰 켜기 # 앱 빌드와 겹치면 인텔 맥에서 빌드가 몇 배 느려진다
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if x['name']=='iPhone 17']; print(d[-1]['udid'])")
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
       - name: 설치 파일 만들기
         run: |
           APP=build/Build/Products/Release-iphoneos/PhotoGuide.app

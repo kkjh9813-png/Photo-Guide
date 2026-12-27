@@ -17,8 +17,13 @@ enum SelfCheck {
 
     private static var started = false
 
-    static func run(on screen: CameraController) {
+    /// 장면 메뉴는 뒤에서 채워진다. 느린 맥에서는 늦으므로 최대 30초 기다렸다가 시작한다
+    static func run(on screen: CameraController, tries: Int = 60) {
         guard !started else { return }
+        if tries > 0, all(screen.view, SceneMenu.self).first?.menu?.children.isEmpty != false {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { run(on: screen, tries: tries - 1) }
+            return
+        }
         started = true
         log(screen.view.window != nil, "카메라 화면이 뜸 \(screen.view.bounds.size)")
         sizes(screen.view, "카메라")

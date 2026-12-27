@@ -46,11 +46,12 @@ const subject = (word) => {
   return word + (c >= 0 && c < 11172 && c % 28 ? '이' : '가');
 };
 // 섞는 순서. 구도마다 다르지만 같은 구도에서는 늘 같아서 카드가 깜빡이지 않는다
-const mix = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) / 9973;
+export const mix = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) / 9973;
 export function remember(names) {
   for (const n of names) S.sight[n] = S.now;
 }
-export const visible = (key) => (NEED[key] || []).slice(1).some((n) => S.sight[n] !== undefined && S.now - S.sight[n] < FRESH_MS);
+export const seenNow = (names) => names.some((n) => S.sight[n] !== undefined && S.now - S.sight[n] < FRESH_MS);
+export const visible = (key) => seenNow((NEED[key] || []).slice(1));
 // 지금 구도에서 바꿔 볼 만한 것 세 가지. 필요한 것이 화면에 보이면 먼저 권한다
 export function ideas(key) {
   const scene = key.split('-')[0],

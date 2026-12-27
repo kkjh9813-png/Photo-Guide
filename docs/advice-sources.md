@@ -109,3 +109,15 @@
 | 흐트러진 이불 | 정리하지 않은 침대와 아침 빛 | [Popsa](https://popsa.com/perspectives/how-to-make-interiors-feel-alive-in-photographs/) |
 | 선반 한 칸 | 방 전체보다 한 곳에 집중하고 옆을 비우기 | [Havenly](https://havenly.com/blog/how-to-beautiful-home-photos-with-your-phone) |
 | 내 그림자, 손을 앞으로 | 해를 등지고 그림자 담기, 손을 화면에 넣기 | [Improve Photography](https://improvephotography.com/?p=33394), [Expert Photography](https://expertphotography.com/selfie-poses) |
+
+## 포즈 추천 42가지 (`brain/guide/pose.js`)
+
+2026-12-27에 검색 결과의 **요약만** 확인했다(원문은 열어 보지 못했다). 문장과 사진은 가져오지 않았고 그림도 새로 그렸다. 표에 없는 포즈와 고르는 기준은 널리 알려진 촬영 상식과 앱에서 정한 값이다.
+
+| 앱의 포즈 | 참고한 원리 | 출처 |
+| --- | --- | --- |
+| 한 발에 힘 싣기 | 뒷발에 체중을 싣고 몸을 조금 돌리기 | [Digital Trends](https://www.digitaltrends.com/photography/portrait-photography-tips/) |
+| 고개 기울이기, 가볍게 팔짱 | 턱과 얼굴을 조금 앞으로 내밀기 | [Adobe](https://www.adobe.com/express/learn/blog/how-to-take-portrait-photos-with-your-phone), [Shotkit](https://shotkit.com/posing-people/) |
+| 걸어오기, 손잡고 걷기, 나란히 걸어오기 | 걷는 동작은 쉽고 자연스럽다 | [Expert Photography](https://expertphotography.com/relaxed-pose-photoshoot), [Expert Photography 안내](https://expertphotography.com/camera-shy-models/) |
+| 귓속말하기, 숙였다가 웃기 | 웃긴 말로 진짜 웃음을 끌어내기 | [Shotkit](https://shotkit.com/best-friend-photoshoots-poses/) |
+| 머리 맞대기, 어깨동무 | 가까이 붙을수록 친해 보인다 | [LoveToKnow](https://www.lovetoknow.com/life/relationships/friendship-poses-for-photos) |

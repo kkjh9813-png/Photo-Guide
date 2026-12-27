@@ -14,6 +14,7 @@ import { forgetAuto, announce } from './guide/auto.js';
 import { exampleFor } from './guide/examples.js';
 import { coach, rotate } from './guide/coach.js';
 import { explain, remember } from './guide/ideas.js';
+import { meet, count, here, poses } from './guide/pose.js';
 import { see, carry, forget as forgetMade } from './guide/compose.js';
 import { PROPS, shade } from './guide/snap.js';
 let shown = null, // 지금 보이는 안내
@@ -101,6 +102,8 @@ function withCoach(a, got, q) {
   if (S.view === 'still') return a;
   return advice ? { ...a, tip: advice.tip, zoom: a.zoom || advice.zoom || null } : { ...a, tip: basic };
 }
+// 사람이 보이면 포즈도 권한다
+const withPoses = (e) => ({ ...e, poses: S.guide ? poses(e.key, S.now) : [] });
 // 갈 수 없는 배율은 권하지 않는다
 const reach = (z) => z && (Math.min(z, S.high) > S.zoom + 0.05 || z < S.zoom) && Math.min(z, S.high);
 const answer = (p, d) =>
@@ -116,7 +119,7 @@ const answer = (p, d) =>
     settled: S.settled,
     marked: S.marks.length + S.taps.length > 0,
     light: (S.guide && S.view === 'live' && light?.text) || '',
-    example: explain(exampleFor(S, d)),
+    example: withPoses(explain(exampleFor(S, d))),
   });
 
 // 직접 고른 장면과 구도로 되돌린다
@@ -174,7 +177,7 @@ globalThis.brain = {
     const more = nextProbe(),
       now = S.scene === 'now';
     asked = {
-      pose: withPeople(S.scene) || more === 'pose' || (now && turn % 4 === 1),
+      pose: withPeople(S.scene) || more === 'pose' || (now && turn % 4 === 1) || (!!S.picked && turn % 6 === 5), // 직접 고른 장면에서도 포즈를 권하려고 가끔 사람을 찾는다
       things: S.scene === 'cafe' || more === 'things' || turn % 12 === 7 || (S.mode === 'flow' && bright) || (now && turn % 4 === 2),
       city: ['now', 'city', 'room', 'view'].includes(S.scene) || more === 'out',
       land: ['cafe', 'land', 'free', 'mix', 'wild', 'urban'].includes(S.scene) || more === 'out',
@@ -185,6 +188,9 @@ globalThis.brain = {
     };
     // 다른 장면에서도 가끔 선과 빈 곳을 보고 새 구도를 만들어 제안한다
     asked.scan = !now && turn % 6 === 3;
+    // 사람 장면이 아니어도 사람이 보이면 몇 명인지 가끔 센다
+    asked.count = !withPeople(S.scene) && !asked.pose && turn % 12 === 10 && here(S.now);
+    asked.face = asked.face || asked.count;
     return JSON.stringify({ ...asked, city: asked.city || asked.scan });
   },
   // 살펴본 결과로 안내 만들기. city, land는 RGBA 화소
@@ -200,7 +206,9 @@ globalThis.brain = {
     if (!S.guide) return answer(null, null);
     const got = {};
     if (q.poseDone) note.pose((got.body = toLandmarks(q.pose || fromFace(q.faces), S.ar)));
-    if (q.faces) S.faces = faces = q.faces;
+    if (asked.count) count(q.faces || [], now);
+    else if (q.faces) S.faces = faces = q.faces;
+    if (q.poseDone && S.view === 'live') meet(got.body, withPeople(S.scene) ? faces : null, now);
     if (q.things) note.things((got.things = readThings(q.things)));
     if (city) {
       const f = read(city, q.city[0], q.city[1], true);

@@ -23,7 +23,11 @@ final class Brain {
         let key: String, title: String, text: String
         let need: String, tips: [String] // 필요한 것과 찍는 법
         let ideas: [Idea] // 바꿔 볼 구도
+        let poses: [Pose] // 사람이 보일 때 권하는 포즈. 없으면 비어 있다 (brain/guide/pose.js)
         let made: [Idea] // 지금 화면에서 찾은 선, 빈 곳, 대칭으로 만든 구도 (brain/guide/compose.js)
+    }
+    struct Pose: Decodable, Equatable {
+        let key: String, title: String, text: String
     }
     struct Idea: Decodable, Equatable { // brain/guide/ideas.js
         let key: String, scene: String, mode: String, title: String, when: String, seen: Bool

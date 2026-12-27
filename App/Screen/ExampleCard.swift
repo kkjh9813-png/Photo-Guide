@@ -1,12 +1,15 @@
 import UIKit
 
 /// 왼쪽 위 그림을 누르면 열리는 설명 카드. 지금 구도의 설명과 "무엇이 있으면 이렇게 바꿀 수 있다"는 제안 세 가지.
-/// 지금 화면에서 만든 구도가 있으면 맨 위에 보인다
+/// 카메라에 사람이 보이면 포즈 추천이, 지금 화면에서 만든 구도가 있으면 그 구도가 위쪽에 보인다
 final class ExampleCard: UIView {
     var onPick: ((_ scene: String, _ mode: String) -> Void)?
     var onClose: (() -> Void)?
     private let scroll = UIScrollView()
     private let list = UIStackView()
+    private let poseBox = UIStackView()
+    private var poses: [Brain.Pose] = []
+    private var firstPose = 0
     private let close = UIButton.round("xmark", "설명 닫기", size: 44)
 
     init() {
@@ -17,6 +20,8 @@ final class ExampleCard: UIView {
         accessibilityViewIsModal = true
         list.axis = .vertical
         list.spacing = 8
+        poseBox.axis = .vertical
+        poseBox.spacing = 10
         for item in [scroll, list] as [UIView] { item.translatesAutoresizingMaskIntoConstraints = false }
         scroll.addSubview(list)
         addSubview(scroll)
@@ -60,6 +65,14 @@ final class ExampleCard: UIView {
         head.alignment = .center
         list.addArrangedSubview(head)
 
+        poses = example.poses
+        firstPose = 0
+        if !poses.isEmpty {
+            add(title: "이런 포즈 어때요")
+            list.addArrangedSubview(poseBox)
+            showPoses()
+        }
+
         if !example.made.isEmpty {
             add(title: "지금 화면에서 만든 구도")
             for idea in example.made { list.addArrangedSubview(row(idea)) }
@@ -77,6 +90,43 @@ final class ExampleCard: UIView {
     private func add(title: String) {
         if let last = list.arrangedSubviews.last { list.setCustomSpacing(16, after: last) }
         list.addArrangedSubview(label(title, 13, .bold, .guideYellow))
+    }
+
+    /// 포즈 세 가지와, 더 있으면 다음 세 가지로 넘기는 버튼
+    private func showPoses() {
+        poseBox.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for pose in poses.dropFirst(firstPose).prefix(3) {
+            let picture = UIImageView(image: UIImage(named: pose.key))
+            picture.contentMode = .scaleAspectFill
+            picture.clipsToBounds = true
+            picture.layer.cornerRadius = 8
+            picture.widthAnchor.constraint(equalToConstant: 72).isActive = true
+            picture.heightAnchor.constraint(equalToConstant: 96).isActive = true
+            let words = UIStackView(arrangedSubviews: [label(pose.title, 15, .semibold, .white), label(pose.text, 13, .regular, Self.soft)])
+            words.axis = .vertical
+            words.spacing = 4
+            let line = UIStackView(arrangedSubviews: [picture, words])
+            line.spacing = 12
+            line.alignment = .center
+            poseBox.addArrangedSubview(line)
+        }
+        guard poses.count > 3 else { return }
+        var look = UIButton.Configuration.filled()
+        look.baseBackgroundColor = UIColor(white: 0.17, alpha: 1)
+        look.background.cornerRadius = 12
+        var name = AttributedString("다른 포즈 보기")
+        name.font = .systemFont(ofSize: 14, weight: .semibold)
+        name.foregroundColor = .white
+        look.attributedTitle = name
+        let more = UIButton(configuration: look)
+        more.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        more.accessibilityLabel = "다른 포즈 보기"
+        more.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            firstPose = firstPose + 3 < poses.count ? firstPose + 3 : 0
+            showPoses()
+        }, for: .touchUpInside)
+        poseBox.addArrangedSubview(more)
     }
 
     private func label(_ text: String, _ size: CGFloat, _ weight: UIFont.Weight, _ color: UIColor) -> UILabel {

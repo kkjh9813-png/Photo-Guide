@@ -54,9 +54,9 @@ App/                 아이폰 앱 (Swift)
 brain/               구도 판단 (자바스크립트)
   main.js              앱과 만나는 곳 (begin, plan, step, check, tap, mode …)
   draw.js              화살표, 구도선, 테두리 그리기 목록
-  guide/               person · room · cafe · landscape · building · free(장면별 안내), selfie(셀카 구도 21가지), snap(스냅 구도), stories(흔하지 않은 구도 76가지), extra(더 다양한 구도 66가지. 필요한 것 need도 함께 적는다), ideas(예시 카드의 설명과 제안), compose(즉석 구도: 화면에서 찾은 재료로 구도 만들기), coach(사진가 조언), light(빛·흔들림·눈), auto(지금 화면에 가장 어울리는 구도 고르기), examples(예시 그림 제목)
+  guide/               person · room · cafe · landscape · building · free(장면별 안내), selfie(셀카 구도 21가지), pose(포즈 추천 42가지), snap(스냅 구도), stories(흔하지 않은 구도 76가지), extra(더 다양한 구도 66가지. 필요한 것 need도 함께 적는다), ideas(예시 카드의 설명과 제안), compose(즉석 구도: 화면에서 찾은 재료로 구도 만들기), coach(사진가 조언), light(빛·흔들림·눈), auto(지금 화면에 가장 어울리는 구도 고르기), examples(예시 그림 제목)
   detect/              scene · decide(장면 인식), place(실내·자연·도시 단서), star(주제 스스로 찾기), lines(수평선·윤곽), scan(긴 선·선이 모이는 곳·빈 곳·틀·대칭), body(관절), things(물건), look(흐름)
-tests/               brain · stories · compose · selfie .test.mjs(87개), lib/(검사 도구), places.json(실제 사진 20장에서 잰 실내·바깥 값), mac/(맥 인식 확인), ui/(삭제 확인 창 누르기, 밀어서 고르기), photos/(점검용 사진)
+tests/               brain · stories · compose · selfie · pose .test.mjs(97개), lib/(검사 도구), places.json(실제 사진 20장에서 잰 실내·바깥 값), mac/(맥 인식 확인), ui/(삭제 확인 창 누르기, 밀어서 고르기), photos/(점검용 사진)
 docs/advice-sources.md   조언의 출처와 기준
 tools/               모델 변환, 예시 그림, 아이콘을 다시 만드는 도구
 web/                 이전 웹 앱. 앱 빌드에는 들어가지 않는다
@@ -84,6 +84,7 @@ web/                 이전 웹 앱. 앱 빌드에는 들어가지 않는다
 - 찍기 전과 찍은 뒤의 빛 확인, 찍은 사진의 흔들림과 눈 감음 확인
 - 사진가 조언: 폰이 재는 것(음식별 각도, 얼굴 거리, 관절 잘림, 폰 높이, 건물 기울기)과 7초마다 바뀌는 866개
 - 예시 그림 214장(왼쪽 위). 누르면 설명 카드(필요한 것, 찍는 법, 바꿔 볼 구도 3가지)가 열리고, 제안을 누르면 그 구도로 바뀐다. 필요한 것이 화면에 보이면 먼저 권한다
+- 포즈 추천 42가지: 카메라에 사람이 보이면 같은 카드의 위쪽에 '이런 포즈 어때요'가 세 가지씩 나온다. 사람 수(한 명·둘·셋 이상), 보이는 크기(전신·상반신·얼굴·셀카), 지금 구도, 주변의 것(계단, 벤치, 컵 등)으로 고르고 '다른 포즈 보기'로 넘긴다. 최대 9가지. 규칙은 `brain/guide/pose.js`, 그림은 `tools/art/pose.py`. 사람이 안 보이면 나오지 않는다.
 - 0.5~10배 줌(손가락, 버튼, 줄 밀기), 터치 초점, 꾹 눌러 초점·밝기 고정, 위아래로 밀어 밝기 조절
 - 카메라 컨트롤 버튼과 음량 버튼 촬영, 앞뒤 전환, 가로로 들고 찍기
 - 찍은 사진을 사진 앱에 자동 저장. 앱 안에도 그대로 보관한다

@@ -24,6 +24,7 @@ enum SelfCheck {
         sizes(screen.view, "카메라")
         menus(screen.view)
         card(screen.view)
+        poses(screen.view)
         brain()
         linking()
         quick(screen)
@@ -263,6 +264,49 @@ enum SelfCheck {
         let idea = example.made.first ?? example.ideas[0]
         log(menu.configuration?.title?.hasSuffix(idea.title) == true || menu.configuration?.title?.contains("·") == true, "제안을 누르면 구도가 바뀜: \(menu.configuration?.title ?? "-")")
         menu.onPick?("", "auto")
+        view.isHidden = true
+    }
+
+    /// 사람이 보이면 카드에 포즈 추천이 나오고, 버튼을 누르면 다른 포즈로 바뀌는지 본다
+    private static func poses(_ root: UIView) {
+        guard let view = all(root, ExampleView.self).first, let brain = Brain() else { return log(false, "포즈 추천") }
+        // 화면에 온몸이 들어온 사람. 순서는 Eyes.swift와 같다
+        let body: [[Double]] = [[0, 0.07], [0.01, 0.055], [-0.01, 0.055], [0.02, 0.06], [-0.02, 0.06], [0.06, 0.18], [-0.06, 0.18], [0.08, 0.32], [-0.08, 0.32],
+                                [0.08, 0.45], [-0.08, 0.45], [0.04, 0.5], [-0.04, 0.5], [0.04, 0.73], [-0.04, 0.73], [0.04, 0.95], [-0.04, 0.95], [0, 0.17]]
+            .map { [0.4 + $0[0], 0.1 + 0.8 * $0[1], 0.9] }
+        func watch(_ pose: [[Double]]?, from start: Double) -> Brain.Example? {
+            var last: Brain.Example?
+            for i in 0..<30 {
+                guard let next = brain.plan() else { return nil }
+                var look = Brain.Look()
+                look.now = start + Double(i) * 100
+                look.poseDone = next.pose
+                look.pose = next.pose ? pose : nil
+                look.things = next.things ? [] : nil
+                look.city = [180, 240]
+                look.land = [120, 160]
+                last = brain.step(look, city: next.city ? [UInt8](repeating: 120, count: 180 * 240 * 4) : nil,
+                                  land: next.land || next.light ? [UInt8](repeating: 120, count: 120 * 160 * 4) : nil)?.example ?? last
+            }
+            return last
+        }
+        guard let empty = watch(nil, from: 1000), let found = watch(body, from: 5000) else { return log(false, "포즈 내용") }
+        log(empty.poses.isEmpty, "사람이 없으면 포즈 추천도 없음")
+        log(found.poses.count > 3 && found.poses.allSatisfy { UIImage(named: $0.key) != nil }, "사람이 보이면 포즈 추천: \(found.poses.map(\.title))")
+        view.update(found, visible: true)
+        view.subviews.compactMap { $0 as? UIControl }.first?.sendActions(for: .touchUpInside)
+        guard let card = all(view, ExampleCard.self).first, !card.isHidden else { return log(false, "포즈 카드 열기") }
+        card.alpha = 1
+        func words() -> [String] { root.layoutIfNeeded(); card.layoutIfNeeded(); return all(card, UILabel.self).compactMap(\.text) }
+        let first = words()
+        log(first.contains("이런 포즈 어때요") && found.poses.prefix(3).allSatisfy { first.contains($0.title) && first.contains($0.text) } && !first.contains(found.poses[3].title), "카드에 포즈 세 가지")
+        picture(root, "pose")
+        let more = all(card, UIButton.self).first { $0.accessibilityLabel == "다른 포즈 보기" }
+        log((more?.bounds.height ?? 0) >= 44, "다른 포즈 보기 버튼 \(more?.bounds.size ?? .zero)")
+        more?.sendActions(for: .touchUpInside)
+        let second = words()
+        log(second.contains(found.poses[3].title) && !second.contains(found.poses[0].title), "누르면 다음 포즈로 바뀜")
+        view.close()
         view.isHidden = true
     }
 

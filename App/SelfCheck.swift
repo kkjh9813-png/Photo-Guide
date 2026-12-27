@@ -20,7 +20,7 @@ enum SelfCheck {
     /// 장면 메뉴는 뒤에서 채워진다. 느린 맥에서는 늦으므로 최대 30초 기다렸다가 시작한다
     static func run(on screen: CameraController, tries: Int = 60) {
         guard !started else { return }
-        if tries > 0, all(screen.view, SceneMenu.self).first?.menu?.children.isEmpty != false {
+        if tries > 0, (all(screen.view, SceneMenu.self).first?.menu?.children.count ?? 0) < 2 {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { run(on: screen, tries: tries - 1) }
             return
         }

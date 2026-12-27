@@ -231,6 +231,7 @@ globalThis.brain = {
     if (S.view === 'still') {
       if (fresh) {
         S.scene = fixed || guess();
+        if (!SCENES[S.scene].modes[S.mode]) S.mode = 'auto'; // 다른 장면의 구도가 남아 있으면 자동으로
         S.settled = true;
         fresh = false;
       }

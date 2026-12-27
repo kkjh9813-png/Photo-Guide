@@ -83,7 +83,10 @@ final class AlbumStore {
         let place = file(shot)
         Self.reading.async {
             let image = Self.read(place, side)
-            DispatchQueue.main.async { done(image) }
+            DispatchQueue.main.async {
+                // 읽는 사이에 저장이 끝나 파일 이름이 바뀌었으면 새 이름으로 다시 읽는다
+                if image == nil, self.file(shot) != place { self.load(shot, side: side, done: done) } else { done(image) }
+            }
         }
     }
     private static let reading = DispatchQueue(label: "photoguide.thumbs", qos: .userInitiated)
@@ -100,6 +103,22 @@ final class AlbumStore {
             self.saving.subtract(list.map(\.id))
             done(ids != nil)
         }
+    }
+
+    /// 자동 저장에 실패해 앱에만 있는 사진을 다시 저장한다. 권한이 있을 때만 하고, 하나가 실패해도 나머지는 이어서 한다
+    func saveLeft(done: @escaping () -> Void) {
+        let left = shots.filter { !$0.saved && !saving.contains($0.id) }
+        guard gallery.ready, !left.isEmpty else { return }
+        saving.formUnion(left.map(\.id)) // 차례를 기다리는 사진도 겹쳐 저장하지 않는다
+        func next(_ rest: ArraySlice<Shot>) {
+            guard let shot = rest.first else { return done() }
+            guard shots.contains(where: { $0.id == shot.id }) else {
+                saving.remove(shot.id)
+                return next(rest.dropFirst())
+            }
+            save([shot]) { _ in next(rest.dropFirst()) }
+        }
+        next(left[...])
     }
 
     // MARK: 갤러리와 함께 지우기
@@ -133,11 +152,16 @@ final class AlbumStore {
 
     /// 앱의 사진 번호 -> 갤러리 번호들. 사진 파일 이름은 그대로 두려고 따로 적는다
     private var linkFile: URL { folder.appending(path: "links.json") }
+    private var linksRead = false
     private func readLinks() {
-        guard let data = try? Data(contentsOf: linkFile), let all = try? JSONDecoder().decode([String: [String]].self, from: data) else { return }
-        links = all
+        guard FileManager.default.fileExists(atPath: linkFile.path) else { return linksRead = true }
+        guard let data = try? Data(contentsOf: linkFile) else { return } // 폰이 잠겨 못 읽었다. 쓰기 전에 다시 읽는다
+        linksRead = true
+        if let all = try? JSONDecoder().decode([String: [String]].self, from: data) { links.merge(all) { $1 + $0 } }
     }
     private func writeLinks() {
+        if !linksRead { readLinks() }
+        guard linksRead else { return } // 못 읽은 채로 쓰면 예전 번호가 모두 사라진다
         guard let data = try? JSONEncoder().encode(links) else { return }
         try? data.write(to: linkFile, options: [.atomic, .completeFileProtection])
     }

@@ -319,3 +319,8 @@ test('실내 구도는 줌이나 누를 곳을 알려 준다', () => {
   B.pick('', '');
   assert.match(o.text, /왼쪽/); // 모서리가 왼쪽에 있으면 폰을 왼쪽으로 돌려 가운데에 둔다
 });
+
+test('사진을 볼 때 다른 장면의 구도가 남아 있어도 멈추지 않는다', () => {
+  assert.ok(run({ view: 'still', scene: 'cafe', things: [cup(0.3, 0.3, 0.3, 0.3)], before: () => B.pick('person', 'thirds'), n: 4 }).text);
+  B.pick('', 'auto');
+});

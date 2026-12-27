@@ -62,8 +62,20 @@ final class Camera: NSObject {
         }
     }
 
-    func pause() { queue.async { if self.session.isRunning { self.session.stopRunning() } } }
-    func resume() { queue.async { if self.ready, !self.session.isRunning { self.session.startRunning() } } }
+    private var wanted = true // 카메라를 켜 두어야 하는지. queue에서만 쓴다
+    func pause() {
+        queue.async {
+            self.wanted = false
+            if self.session.isRunning { self.session.stopRunning() }
+        }
+    }
+    func resume() {
+        queue.async {
+            self.wanted = true
+            self.restart()
+        }
+    }
+    private func restart() { if wanted, ready, !session.isRunning { session.startRunning() } }
     func flip() { queue.async { self.configure(self.position == .back ? .front : .back) } }
 
     private func fail(_ title: String, _ detail: String) {
@@ -113,8 +125,8 @@ final class Camera: NSObject {
         if current == device { base = one }
         change { $0.videoZoomFactor = self.allowed(self.base, $0) }
         automatic()
-        if !session.isRunning { session.startRunning() }
         ready = true
+        restart()
         DispatchQueue.main.async {
             self.watch(current)
             if !deep { self.onNoPortrait?() }
@@ -203,7 +215,8 @@ final class Camera: NSObject {
         return [0, 90, 180, -90][((step % 4) + 4) % 4]
     }
 
-    @objc private func broke(_ note: Notification) { resume() }
+    /// 카메라가 오류로 멈추면 잠시 뒤 다시 켠다. 사진을 보는 중이면 켜지 않는다
+    @objc private func broke(_ note: Notification) { queue.asyncAfter(deadline: .now() + 0.5) { self.restart() } }
     @objc private func moved(_ note: Notification) { DispatchQueue.main.async { self.onSceneMoved?() } }
 
     // MARK: 줌

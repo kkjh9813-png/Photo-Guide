@@ -48,6 +48,8 @@ final class CameraController: UIViewController {
         addGestures()
         addShootButtons()
         refreshThumb()
+        NotificationCenter.default.addObserver(self, selector: #selector(woke), name: UIApplication.didBecomeActiveNotification, object: nil)
+        Self.sweep()
         guide.facingFront = { [weak camera = self.camera] in camera?.position == .front }
         guide.watchTilt(true)
         camera.start(frames: guide, on: guide.queue)
@@ -56,11 +58,29 @@ final class CameraController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         lockUpright()
+        refreshThumb()
         #if DEBUG
         if SelfCheck.deleteWanted { return SelfCheck.deleting(on: self) }
         if SelfCheck.dragWanted { return SelfCheck.dragging(on: self) }
         if SelfCheck.wanted, presentedViewController == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { SelfCheck.run(on: self) } }
         #endif
+    }
+
+    /// 앱으로 돌아올 때마다 버튼 그림을 새로 읽고, 저장하지 못한 사진이 있으면 다시 저장한다
+    @objc private func woke() {
+        refreshThumb()
+        #if DEBUG
+        if SelfCheck.any { return }
+        #endif
+        album.saveLeft { [weak self] in self?.refreshCount() }
+    }
+
+    /// 공유하다가 앱이 꺼지면 남을 수 있는 임시 사진을 지운다
+    private static func sweep() {
+        let place = FileManager.default.temporaryDirectory
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: place.path)) ?? [] where name.hasPrefix("photo-guide") && name.hasSuffix(".jpg") {
+            try? FileManager.default.removeItem(at: place.appending(path: name))
+        }
     }
 
     /// 카메라 화면은 세로로 고정한다. 앨범을 열 때만 풀어 준다
@@ -87,6 +107,8 @@ final class CameraController: UIViewController {
         thumb.backgroundColor = UIColor(white: 0.17, alpha: 1)
         thumb.layer.cornerRadius = 8
         thumb.clipsToBounds = true
+        thumb.layer.borderColor = UIColor(white: 1, alpha: 0.35).cgColor // 검은 바탕에서도 버튼 자리가 보이게
+        thumb.layer.borderWidth = 1
         thumb.imageView?.contentMode = .scaleAspectFill
         thumb.accessibilityLabel = "찍은 사진 보기"
         count.font = .systemFont(ofSize: 11, weight: .bold)
@@ -481,10 +503,10 @@ final class CameraController: UIViewController {
     // MARK: 앨범
 
     private func refreshThumb() {
-        let first = album.shots.first
-        // 찍은 사진이 없어도 눌러서 갤러리 사진을 살펴볼 수 있다
-        let none = UIImage(systemName: "photo.on.rectangle")?.withTintColor(.white, renderingMode: .alwaysOriginal)
-        thumb.setImage(first.map { album.picture($0, side: 160) } ?? none, for: .normal)
+        // 찍은 사진이 없거나 아직 읽을 수 없으면 사진 모양 아이콘을 보인다. 버튼이 빈 칸으로 보이는 일이 없어야 한다
+        let none = UIImage(systemName: "photo.on.rectangle", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .medium))?
+            .withTintColor(.white, renderingMode: .alwaysOriginal)
+        thumb.setImage(album.shots.first.flatMap { album.picture($0, side: 160) } ?? none, for: .normal)
         refreshCount()
     }
 
@@ -496,6 +518,7 @@ final class CameraController: UIViewController {
     }
 
     private func openAlbum() {
+        guard !showingAlbum, presentedViewController == nil else { return } // 빠르게 두 번 눌러도 한 번만 연다
         let screen = AlbumController(album: album, guide: guide)
         showingAlbum = true
         release()

@@ -35,6 +35,9 @@ class Gallery {
         })
     }
 
+    /// 묻지 않고도 저장할 수 있는지
+    var ready: Bool { Self.open(PHPhotoLibrary.authorizationStatus(for: .readWrite)) || Self.open(PHPhotoLibrary.authorizationStatus(for: .addOnly)) }
+
     /// 번호에 맞는 사진만 지운다. 아이폰이 사용자에게 한 번 더 묻는다
     func erase(_ ids: [String], done: @escaping (Answer) -> Void) {
         PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in

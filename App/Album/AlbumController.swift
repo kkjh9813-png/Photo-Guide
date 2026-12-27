@@ -94,7 +94,7 @@ final class AlbumController: UIViewController {
         suggest.frame = CGRect(x: wide ? left + width - 84 : size.width / 2 - 42, y: safe.top + 10, width: 84, height: 36)
         let bottom = size.height - max(safe.bottom, 12)
         tools.frame = CGRect(x: left, y: bottom - 44, width: width, height: 44)
-        grid.frame = CGRect(x: safe.left, y: safe.top + 56, width: size.width - safe.left - safe.right, height: tools.frame.minY - safe.top - 64)
+        grid.frame = CGRect(x: safe.left, y: safe.top + 56, width: size.width - safe.left - safe.right, height: (choosing ? tools.frame.minY - 8 : bottom) - safe.top - 56)
         empty.frame = grid.frame
         let strip: CGFloat = outside == nil ? 60 : 0
         film.frame = CGRect(x: 0, y: tools.frame.minY - 8 - strip, width: size.width, height: strip)
@@ -240,24 +240,16 @@ final class AlbumController: UIViewController {
         let list = grid.picked.map(album.now), all = list.count == album.shots.count
         tally.text = list.isEmpty ? "사진을 고르세요" : "\(list.count)장 선택"
         add(all ? "모두 해제" : "모두 선택") { $0.grid.pickAll(!all) }
-        add("저장", main: true, on: !list.isEmpty) {
-            $0.pickMany(false)
-            $0.save(list.filter { !$0.saved })
-        }
         add("Claude에 묻기", on: !list.isEmpty) { $0.ask(list) }
         add("삭제", on: !list.isEmpty) { $0.confirm("고른 사진 \(list.count)장을 지울까요?", "삭제", list) }
     }
 
+    /// 사진 모음에서는 아무 버튼도 두지 않는다. 사진을 열거나 '선택'을 누르면 삭제가 나온다. 저장은 찍을 때 저절로 된다
     private func buildTools() {
         tools.arrangedSubviews.forEach { $0.removeFromSuperview() }
         if choosing { return buildPicked() }
-        // 사진 모음에서는 한 장만 있어도 '모두'로 다룬다
-        let many = outside == nil && album.shots.count > (viewing ? 1 : 0)
-        if let shot { add("저장", main: true) { $0.album.now(shot).saved ? $0.saveAgain(shot) : $0.save([shot]) } }
-        if many { add("모두 저장") { $0.save($0.album.shots.filter { !$0.saved }) } }
         if viewing { add("Claude에 묻기", main: shot == nil) { $0.ask() } }
         if let shot { add("삭제") { $0.confirm("이 사진을 지울까요?", "삭제", [shot]) } }
-        if many { add("모두 삭제") { $0.confirm("앱에 있는 사진을 모두 지울까요?", "모두 삭제", $0.album.shots) } }
     }
 
     private func add(_ title: String, main: Bool = false, on: Bool = true, _ run: @escaping (AlbumController) -> Void) {
@@ -274,31 +266,7 @@ final class AlbumController: UIViewController {
         tools.addArrangedSubview(button)
     }
 
-    // MARK: 저장, 공유, 삭제
-
-    private func save(_ all: [AlbumStore.Shot]) {
-        let list = all.filter { !album.saving.contains($0.id) } // 저장하는 중인 사진은 겹쳐 저장하지 않는다
-        guard !list.isEmpty else { return message.brief(all.isEmpty ? "이미 모두 저장했어요" : "저장하는 중이에요") }
-        album.save(list) { [weak self] ok in
-            guard let self else { return }
-            if ok {
-                self.shot = self.shot.map(self.album.now) // 저장하면 파일 이름이 바뀌므로 다시 찾는다
-                self.buildFilm()
-                self.buildTools()
-                self.message.brief("사진 앱에 \(list.count)장 저장했어요")
-            } else {
-                self.message.brief("저장하지 못했어요", "설정 > 앱 > Photo Guide > 사진에서 접근을 허용해주세요", seconds: 4)
-            }
-        }
-    }
-
-    /// 이미 저장한 사진은 물어보고 저장한다. 사진 앱에서 지운 뒤 다시 저장할 수도 있어 막지는 않는다
-    private func saveAgain(_ shot: AlbumStore.Shot) {
-        let box = UIAlertController(title: "이미 저장한 사진이에요", message: "사진 앱에 한 번 더 저장할까요?", preferredStyle: .alert)
-        box.addAction(UIAlertAction(title: "취소", style: .cancel))
-        box.addAction(UIAlertAction(title: "저장", style: .default) { [weak self] _ in self?.save([shot]) })
-        present(box, animated: true)
-    }
+    // MARK: 공유, 삭제
 
     /// 공유 창에서 Claude 앱을 고르면 사진과 질문이 함께 간다. 촬영 시각과 기기 이름은 빼고 보낸다
     private func ask() {

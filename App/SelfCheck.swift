@@ -6,6 +6,7 @@ import UIKit
 
 /// 클라우드의 가상 아이폰에서만 도는 점검. 설치하는 앱(Release)에는 들어가지 않는다
 enum SelfCheck {
+    static var any: Bool { wanted || deleteWanted || dragWanted }
     static var wanted: Bool { ProcessInfo.processInfo.arguments.contains("-selfcheck") }
     private static var failed = 0
 
@@ -65,7 +66,7 @@ enum SelfCheck {
         after(1.5) {
             guard let grid = all(page.view, PhotoGrid.self).first else { return log(false, "사진 모음") }
             sizes(page.view, "사진 모음")
-            log(!grid.isHidden && words().isEmpty && button("갤러리에서 사진 고르기")?.isHidden == false && button("구도 제안")?.isHidden == true, "앨범을 열면 사진 모음이 먼저 보임")
+            log(!grid.isHidden && words().isEmpty && button("갤러리에서 사진 고르기")?.isHidden == false && button("구도 제안")?.isHidden == true && tools(page.view).isEmpty, "앨범을 열면 사진 모음이 먼저 보임")
             grid.onOpen?(album.shots[0])
             after(2) {
                 sizes(page.view, "사진 한 장")
@@ -84,31 +85,28 @@ enum SelfCheck {
         }
     }
 
-    /// 모두 저장한 뒤 안내가 돌아오고, 다른 사진이 열리고, 다시 저장할 때 물어보는지 본다
+    /// 사진을 보는 동안 저장이 끝나 파일 이름이 바뀌어도 사진이 열리는지, 저장 버튼이 없는지 본다
     private static func saving(_ page: AlbumController, _ album: AlbumStore, then: @escaping () -> Void) {
-        func buttons(_ view: UIView) -> [UIButton] { (view as? UIButton).map { [$0] } ?? view.subviews.flatMap(buttons) }
-        func tool(_ title: String) -> UIButton? { buttons(page.view).first { $0.title(for: .normal) == title } }
-        func film() -> [UIButton] { buttons(page.view).filter { $0.accessibilityLabel == "사진" }.sorted { $0.frame.minX < $1.frame.minX } }
+        func film() -> [UIButton] { all(page.view, UIButton.self).filter { $0.accessibilityLabel == "사진" }.sorted { $0.frame.minX < $1.frame.minX } }
         func after(_ seconds: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: run) }
         func words() -> [String] { all(page.view, MessageView.self).flatMap(texts) }
-        let before = words().first, old = album.shots
-        tool("모두 저장")?.sendActions(for: .touchUpInside)
+        let old = album.shots
+        log(tools(page.view) == ["Claude에 묻기", "삭제"], "사진 한 장의 버튼: \(tools(page.view))")
+        album.saveLeft {}
         after(6) {
-            log(album.shots.count == 2 && album.shots.allSatisfy(\.saved), "사진 앱에 모두 저장")
+            log(album.shots.count == 2 && album.shots.allSatisfy(\.saved) && album.saving.isEmpty, "저장하지 못했던 사진을 다시 저장")
             log(old.allSatisfy { album.picture($0, side: 160) != nil }, "저장해서 이름이 바뀐 사진도 열림")
-            log(before != nil && words().first == before, "저장 알림 뒤 안내가 돌아옴: \(words())")
             film().last?.sendActions(for: .touchUpInside)
             after(1) {
-                log(film().count == 2 && film().last?.layer.borderWidth ?? 0 > 0, "모두 저장한 뒤 다른 사진 열기")
+                log(film().count == 2 && film().last?.layer.borderWidth ?? 0 > 0, "저장한 뒤 다른 사진 열기")
                 log(words().isEmpty, "다른 사진을 열면 다시 사진만 보임: \(words())")
-                tool("저장")?.sendActions(for: .touchUpInside)
-                after(1.5) {
-                    let box = page.presentedViewController as? UIAlertController
-                    log(box?.title == "이미 저장한 사진이에요", "이미 저장한 사진은 물어봄")
-                    if let box { box.dismiss(animated: false, completion: then) } else { then() }
-                }
+                then()
             }
         }
+    }
+    /// 아래쪽 버튼 줄의 이름들
+    private static func tools(_ root: UIView) -> [String] {
+        root.subviews.compactMap { $0 as? UIStackView }.flatMap(\.arrangedSubviews).compactMap { ($0 as? UIButton)?.title(for: .normal) }
     }
 
     /// 뒤로 가면 사진 모음으로 돌아가고, '선택'을 누르면 고른 장수에 따라 버튼이 켜지고, 취소하면 다시 사진 모음인지 본다
@@ -119,21 +117,22 @@ enum SelfCheck {
         log(!grid.isHidden && !grid.picking, "사진에서 뒤로 가면 사진 모음")
         tool("선택")?.sendActions(for: .touchUpInside)
         root.layoutIfNeeded()
-        log(!grid.isHidden && grid.picked.isEmpty && tool("삭제")?.isEnabled == false && tool("저장")?.isEnabled == false, "선택: 고르기 전에는 삭제와 저장이 꺼짐")
+        log(!grid.isHidden && grid.picked.isEmpty && tool("삭제")?.isEnabled == false && tools(root) == ["모두 선택", "Claude에 묻기", "삭제"], "선택: 고르기 전에는 삭제가 꺼짐, 버튼 \(tools(root))")
         tool("모두 선택")?.sendActions(for: .touchUpInside)
         log(grid.picked.map(\.id) == album.shots.map(\.id) && tool("삭제")?.isEnabled == true && texts(root).contains("2장 선택"), "모두 선택: \(texts(root))")
         sizes(root, "선택")
         tool("모두 해제")?.sendActions(for: .touchUpInside)
         log(grid.picked.isEmpty && texts(root).contains("사진을 고르세요"), "모두 해제")
         tool("취소")?.sendActions(for: .touchUpInside)
-        log(!grid.isHidden && !grid.picking && tool("모두 저장") != nil && album.shots.count == 2, "취소하면 사진 모음으로 돌아옴")
+        log(!grid.isHidden && !grid.picking && tools(root).isEmpty && album.shots.count == 2, "취소하면 버튼 없는 사진 모음으로 돌아옴")
     }
 
     /// 갤러리가 취소, 거절, 실패로 답하면 앱의 사진이 남고, 지웠다고 답하면 함께 지워지는지 본다
     private static func linking() {
         final class Fake: Gallery {
-            var next = Answer.cancelled, asked: [String] = []
-            override func save(_ files: [URL], done: @escaping ([String]?) -> Void) { done(files.map { "g-" + $0.lastPathComponent }) }
+            var next = Answer.cancelled, asked: [String] = [], fail = false
+            override var ready: Bool { true }
+            override func save(_ files: [URL], done: @escaping ([String]?) -> Void) { done(fail ? nil : files.map { "g-" + $0.lastPathComponent }) }
             override func erase(_ ids: [String], done: @escaping (Answer) -> Void) {
                 asked = ids
                 done(next)
@@ -153,6 +152,15 @@ enum SelfCheck {
         fake.asked = []
         again.delete([plain]) { log($0 == .done(left: 0) && fake.asked.isEmpty && again.shots.count == 2, "저장하지 않은 사진은 갤러리에 묻지 않고 지움") }
         again.delete([new]) { log($0 == .done(left: 0) && fake.asked.count == 1 && again.shots.map(\.id) == [other.id] && again.linked(other), "고른 사진 한 장만 갤러리와 함께 지움: \(fake.asked)") }
+        again.removeAll()
+        // 자동 저장에 실패한 사진은 다음에 다시 저장한다
+        for _ in 0..<2 { _ = again.add(Data([1]), scene: "free") }
+        fake.fail = true
+        again.save(again.shots) { _ in }
+        log(again.shots.allSatisfy { !$0.saved } && again.saving.isEmpty, "저장에 실패한 사진은 앱에 남음")
+        fake.fail = false
+        again.saveLeft {}
+        log(again.shots.count == 2 && again.shots.allSatisfy { $0.saved && again.linked($0) } && again.saving.isEmpty, "실패한 사진을 다시 저장하고 갤러리 번호도 기억함")
         again.removeAll()
     }
 

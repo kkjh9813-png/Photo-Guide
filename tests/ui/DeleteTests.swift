@@ -12,6 +12,35 @@ final class DeleteTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["삭제 뒤 done(left: 0) 앱 0 갤러리 0"].waitForExistence(timeout: 30), "삭제하면 양쪽에서 사라져야 한다: \(words(app))")
     }
 
+    /// 처음 설치해 사진이 하나도 없을 때도 '찍은 사진' 버튼이 보이고 눌리는지 본다. 이름 순서가 가장 앞이라 새로 설치한 앱에서 돈다
+    func testCleanStart() {
+        let app = XCUIApplication(), phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.launch()
+        for name in ["허용", "Allow", "확인", "OK"] where phone.alerts.buttons[name].waitForExistence(timeout: 2) { phone.alerts.buttons[name].tap() }
+        let button = app.buttons["찍은 사진 보기"]
+        XCTAssertTrue(button.waitForExistence(timeout: 20) && button.isHittable, app.debugDescription)
+        let drawn = icon(button)
+        print("CHECK 사진이 없을 때 버튼의 밝은 점", drawn)
+        show("clean")
+        XCTAssertGreaterThan(drawn, 60, "아이콘이 그려져야 한다")
+        button.tap()
+        XCTAssertTrue(app.staticTexts["아직 찍은 사진이 없어요"].waitForExistence(timeout: 5), "\(words(app))")
+        XCTAssertFalse(app.buttons["선택"].exists || app.buttons["모두 삭제"].exists || app.buttons["모두 저장"].exists)
+        app.buttons["카메라로 돌아가기"].tap()
+        XCTAssertTrue(button.waitForExistence(timeout: 5) && button.isHittable)
+        XCTAssertGreaterThan(icon(button), 60)
+    }
+
+    /// 버튼 안쪽(테두리 제외)의 밝은 점 수. 빈 회색 칸이면 0이다
+    private func icon(_ button: XCUIElement) -> Int {
+        guard let image = button.screenshot().image.cgImage else { return 0 }
+        let side = 48
+        var dots = [UInt8](repeating: 0, count: side * side)
+        guard let paper = CGContext(data: &dots, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0) else { return 0 }
+        paper.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return (0..<side * side).filter { (6..<42).contains($0 % side) && (6..<42).contains($0 / side) && dots[$0] > 150 }.count
+    }
+
     /// 옆으로 밀어 여러 장을 고르고, 고른 것만 지우고, 구도 줄을 밀면 가운데 것이 선택되는지 본다
     func testDragSelect() {
         let app = XCUIApplication()

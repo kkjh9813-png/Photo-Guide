@@ -49,9 +49,18 @@ GitHub에 올리면 다음을 자동으로 확인한다.
 
 ## 빌드
 
-GitHub에 올리면 자동으로 빌드한다. 올리지 않고 다시 만들려면 저장소의 **Actions > Build iPhone app > Run workflow**를 누른다.
+코드를 올려도 자동으로 빌드하지 않는다. 필요할 때 저장소의 **Actions > Build iPhone app > Run workflow**에서 브랜치와 맥을 고르고 초록 버튼을 누른다. 새로 누르면 앞서 돌거나 기다리던 빌드는 취소된다.
 
-설치 파일은 **Actions > 원하는 빌드 > Artifacts > PhotoGuide-ipa**에서 받아 압축을 푼다. 30일 동안 보관된다. GitHub CLI로는 `gh run download -n PhotoGuide-ipa`로 받는다.
+| 맥 | Xcode | 언제 고르나 |
+| --- | --- | --- |
+| `macos-26` | 26(기본) | 평소. 애플 칩이라 약 6분 |
+| `macos-15` | 26.3 | `macos-26`에 자리가 없을 때. 애플 칩 |
+| `macos-26-intel` | 26(기본) | 애플 칩에 모두 자리가 없을 때. 느리다 |
+| `macos-15-intel` | 26.3 | 위의 셋이 모두 안 될 때. 느리다 |
+
+공개 저장소에서는 이 표준 러너가 무료다. 이름에 `large`나 `xlarge`가 붙은 러너는 유료라 쓰지 않는다. 저장소를 비공개로 되돌리면 무료 한도가 다시 적용된다.
+
+설치 파일은 **Actions > 원하는 빌드 > Artifacts > PhotoGuide-ipa**에서 받아 압축을 푼다. **1일 뒤 사라지므로** 빌드한 날 받는다. 사라졌으면 다시 빌드한다. GitHub CLI로는 `gh run download -n PhotoGuide-ipa`로 받는다.
 
 맥에서 직접 빌드하려면 위 테스트의 첫 줄로 코드를 묶은 뒤 `xcodegen generate`를 실행하고 `PhotoGuide.xcodeproj`를 연다. 이 방법은 아직 해보지 않았다(미확인).
 

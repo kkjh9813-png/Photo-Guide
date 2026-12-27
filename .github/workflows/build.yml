@@ -1,19 +1,17 @@
 # 클라우드 맥에서 아이폰 설치 파일(IPA)을 만든다. 서명은 하지 않고, 설치할 때 Sideloadly가 한다
 name: Build iPhone app
+# 코드를 올려도 저절로 돌지 않는다. Actions > Build iPhone app > Run workflow를 눌렀을 때만 돈다
 on:
-  push:
   workflow_dispatch:
     inputs:
-      mac: # 애플 칩 자리가 없어 시작하지 못할 때만 인텔을 고른다. 더 오래 걸려 무료 사용량을 많이 쓴다
+      mac: # 공개 저장소에서 무료인 표준 러너만 둔다. 이름에 large나 xlarge가 붙은 것은 유료라 넣지 않는다
+        description: 빌드할 맥 (시작이 안 되면 다른 것을 고르세요)
         type: choice
-        options: [macos-26, macos-26-intel]
+        options: [macos-26, macos-15, macos-26-intel, macos-15-intel]
         default: macos-26
-      minutes: # 이 시간이 지나면 멈춘다. 남은 무료 사용량을 넘기지 않게 할 때 줄인다
-        type: number
-        default: 25
 permissions:
   contents: read
-concurrency:
+concurrency: # 새로 시작하면 앞서 돌거나 기다리던 빌드는 취소한다
   group: build
   cancel-in-progress: true
 jobs:
@@ -21,16 +19,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: 무료 맥인지 확인
+        env:
+          MAC: ${{ inputs.mac }}
+        run: |
+          case "$MAC" in
+            macos-26|macos-15|macos-26-intel|macos-15-intel) echo "$MAC" ;;
+            *) echo "무료 표준 러너가 아니다: $MAC"; exit 1 ;;
+          esac
       - uses: actions/checkout@v5
       - run: |
           npx --yes esbuild@0.25.0 brain/main.js --bundle --format=iife --charset=utf8 --target=es2020 --outfile=App/Resources/brain.js
           node --test tests/*.mjs
   build:
     needs: brain
-    runs-on: ${{ inputs.mac || 'macos-26' }}
-    timeout-minutes: ${{ fromJSON(inputs.minutes || '25') }}
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 60 # 애플 칩은 약 6분, 인텔은 30분 안팎
     steps:
       - uses: actions/checkout@v5
+      - name: Xcode 고르기
+        run: |
+          # macos-15는 기본이 Xcode 16이라 함께 들어 있는 26을 쓴다. macos-26은 기본이 26이다
+          case "$(sw_vers -productVersion)" in 15.*) sudo xcode-select -s /Applications/Xcode_26.3.app ;; esac
+          sw_vers -productVersion; uname -m; xcodebuild -version
+          xcodebuild -version | grep -q "^Xcode 26"
       - name: 가상 아이폰 미리 켜기
         run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if x['name']=='iPhone 17']; print(d[-1]['udid'])")
@@ -68,7 +80,7 @@ jobs:
         with:
           name: PhotoGuide-ipa
           path: PhotoGuide.ipa
-          retention-days: 30
+          retention-days: 1
       - name: 갤러리와 함께 지우기, 밀어서 고르기 확인
         run: |
           xcrun simctl bootstatus "$ID" -b > /dev/null; date

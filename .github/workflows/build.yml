@@ -10,8 +10,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 25
+    runs-on: macos-26-intel # macos-26(애플 칩)은 자리가 없어 시작하지 못할 때가 있다. macOS와 Xcode 버전은 같다
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: 구도 판단 코드 묶기와 검사
@@ -65,7 +65,7 @@ jobs:
           xcrun simctl bootstatus "$ID" -b > /dev/null
           xcrun simctl install "$ID" sim/Build/Products/Debug-iphonesimulator/PhotoGuide.app
           xcrun simctl privacy "$ID" grant camera com.photoguide.camera || true
-          (sleep 170; xcrun simctl terminate "$ID" com.photoguide.camera) > /dev/null 2>&1 &
+          (sleep 300; xcrun simctl terminate "$ID" com.photoguide.camera) > /dev/null 2>&1 &
           xcrun simctl launch --console-pty "$ID" com.photoguide.camera -selfcheck "$PWD/tests/photos" > check.log 2>&1 || true
           grep -E "CHECK|오류|못함|Fatal|error|crash|constraint" check.log | head -400
           BOX="$(xcrun simctl get_app_container "$ID" com.photoguide.camera data)/tmp"

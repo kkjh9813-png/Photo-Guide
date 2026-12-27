@@ -30,7 +30,7 @@
 | 구도 판단 | 자바스크립트(`brain/`). esbuild 0.25.0으로 `App/Resources/brain.js` 하나로 묶어 JavaScriptCore로 실행 |
 | 인식 | Vision(사람 관절, 얼굴, 장소 분류, 눈에 띄는 것), CoreImage(눈 감음), Core ML(물건 36종, EfficientDet-Lite0), CoreMotion(폰 기울기) |
 | 프로젝트 파일 | XcodeGen(`project.yml`). `.xcodeproj`와 `Info.plist`는 저장소에 없고 빌드 때 만든다 |
-| 빌드 | GitHub Actions `macos-26`. 서명 없는 IPA를 만들고, 서명과 설치는 사용자의 PC에서 Sideloadly가 한다 |
+| 빌드 | GitHub Actions `macos-26-intel`(애플 칩 맥 `macos-26`에 자리가 없어 빌드가 시작되지 않아 2026-12-27에 사용자의 요청으로 바꿈). 서명 없는 IPA를 만들고, 서명과 설치는 사용자의 PC에서 Sideloadly가 한다 |
 | 외부 라이브러리 | 앱 안에는 없다. 빌드와 검사에만 Node.js, esbuild, XcodeGen을 쓴다 |
 
 **데이터베이스는 없다.** 사진은 앱 전용 폴더(`Application Support/shots`)에 `촬영시각_장면_저장여부.jpg` 파일로 둔다. 저장여부는 사진 앱에 저장했으면 1이다. 잠금 시 암호화(`completeFileProtection`)하고 iCloud 백업에서 뺀다. 이름 규칙을 바꾸면 이미 찍은 사진을 못 읽게 되므로 바꿀 때는 옛 이름도 읽게 한다.

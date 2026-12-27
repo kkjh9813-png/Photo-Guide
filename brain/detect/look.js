@@ -151,7 +151,7 @@ function cafe(res) {
     own = stories.STORIES.cafe[mode];
   if (own) {
     // 누른 곳이 먼저고, 없으면 가장 크게 보이는 것이 주인공. 의자처럼 음식이 아닌 것은 눌러야 한다
-    const main = S.marks[0] || (mode === 'seat' ? null : all[0] && { x: all[0].x + all[0].w / 2, y: all[0].y + all[0].h / 2, box: all[0] }),
+    const main = S.marks[0] || (own.point ? null : all[0] && { x: all[0].x + all[0].w / 2, y: all[0].y + all[0].h / 2, box: all[0] }),
       a = stories.story({}, own, main, S.st, known()),
       b = main?.box;
     if (b) a.boxes = [{ left: b.x, right: b.x + b.w, top: b.y, bottom: b.y + b.h, name: b.name }];

@@ -83,7 +83,7 @@ final class Camera: NSObject {
 
     private func configure(_ side: AVCaptureDevice.Position) {
         guard let device = Self.find(side, deep: portrait), let fresh = try? AVCaptureDeviceInput(device: device) else {
-            fail("카메라를 찾지 못했어요", "오른쪽 위 버튼으로 사진을 골라 살펴볼 수 있어요")
+            fail("카메라를 찾지 못했어요", "왼쪽 아래 버튼을 누르면 갤러리 사진을 살펴볼 수 있어요")
             return
         }
         let old = input

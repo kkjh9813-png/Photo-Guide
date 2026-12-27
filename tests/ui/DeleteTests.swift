@@ -19,15 +19,19 @@ final class DeleteTests: XCTestCase {
         app.launch()
         let choose = app.buttons["선택"]
         XCTAssertTrue(choose.waitForExistence(timeout: 20))
-        choose.tap()
         let photo = { (i: Int) in app.collectionViews.images["사진 \(i)"].exists ? app.collectionViews.images["사진 \(i)"] : app.collectionViews.cells["사진 \(i)"] }
         XCTAssertTrue(photo(1).waitForExistence(timeout: 10), app.debugDescription)
+        show("album")
+        photo(2).tap() // 고르는 중이 아니면 톡 눌러 크게 연다
+        XCTAssertTrue(app.buttons["구도 제안"].waitForExistence(timeout: 5), "톡 누르면 사진이 크게 열려야 한다: \(words(app))")
+        app.buttons["사진 모음으로 돌아가기"].tap()
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
         photo(1).press(forDuration: 0.05, thenDragTo: photo(3), withVelocity: .slow, thenHoldForDuration: 0.3)
         XCTAssertTrue(app.staticTexts["3장 선택"].waitForExistence(timeout: 5), "옆으로 밀면 세 장: \(words(app))")
         photo(5).tap()
         XCTAssertTrue(app.staticTexts["4장 선택"].waitForExistence(timeout: 5), "하나 더 누르면 네 장: \(words(app))")
-        let picture = XCUIScreen.main.screenshot().image.jpegData(compressionQuality: 0.4)?.base64EncodedString() ?? ""
-        stride(from: 0, to: picture.count, by: 4000).forEach { print("PIC-grid:" + picture.dropFirst($0).prefix(4000)) }
+        show("grid")
         app.buttons["삭제"].tap()
         XCTAssertTrue(app.alerts.staticTexts["고른 사진 4장을 지울까요?"].waitForExistence(timeout: 5))
         app.alerts.buttons["삭제"].tap()
@@ -49,6 +53,12 @@ final class DeleteTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["고름 전신"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(app.buttons["전신"].frame.midX, middle, accuracy: 2)
+    }
+
+    /// 화면 그림을 빌드 기록에 남긴다
+    private func show(_ name: String) {
+        let picture = XCUIScreen.main.screenshot().image.jpegData(compressionQuality: 0.4)?.base64EncodedString() ?? ""
+        stride(from: 0, to: picture.count, by: 4000).forEach { print("PIC-\(name):" + picture.dropFirst($0).prefix(4000)) }
     }
 
     /// 확인 창은 앱이 아니라 아이폰이 띄우므로 양쪽에서 찾는다

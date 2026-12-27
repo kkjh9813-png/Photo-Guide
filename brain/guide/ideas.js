@@ -4,7 +4,9 @@ import { S, withPeople } from '../state.js';
 import { EXAMPLES } from './examples.js';
 import { MORE } from './coach.js';
 import { made } from './compose.js';
+import { pack } from './stories.js';
 const NEED = {
+  ...Object.fromEntries(Object.entries(pack((m) => m.need)).filter(([, need]) => need)), // extra.js와 selfie.js의 구도는 need를 함께 적는다
   'selfie-bg': ['멋진 풍경', 'mountain', 'ocean', 'beach', 'cityscape', 'lake'], 'selfie-sky': ['맑은 하늘', 'blue_sky'], 'selfie-light': ['마주 볼 창문', 'window', 'curtain'], 'selfie-dusk': ['낮은 해나 노을', 'sunset_sunrise', 'sun'],
   'selfie-hand': ['컵이나 꽃', 'cup', 'flower', 'wine glass'], 'selfie-duo': ['친구 한 명'], 'selfie-group': ['친구 여럿'], 'selfie-top': ['누울 만한 잔디나 침대', 'grass', 'bed'],
   'now-mine': ['주제 뒤로 지나는 긴 선'], 'now-space': ['빈 벽이나 하늘', 'sky', 'ocean'], 'now-lead': ['길이나 난간', 'road', 'path', 'stairs', 'bridge'], 'now-tri': ['나란히 놓인 물건 셋'], 'now-frame': ['문틀이나 창틀', 'door', 'window', 'arch'], 'now-sym': ['좌우가 똑같은 건물이나 물그림자', 'building', 'bridge'],

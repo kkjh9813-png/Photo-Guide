@@ -3,11 +3,11 @@
 // 공통: tele 권하는 배율 · wide 0.5배 · down 폰이 아래를 보는 각도 범위와 say 벗어났을 때의 문구 [더 숙여야 할 때, 더 들어야 할 때]
 // 사람이 있는 구도: size 사람 키 비율 · at 기준점(eye 눈, mid 가운데, feet 발) · x(없으면 삼분할, 'edge'면 가장자리), y 자리
 // 사람이 없는 구도: ask 누를 곳 · to 주제를 놓을 자리 [x('third' 'edge' 또는 숫자), y(null이면 그대로)] · hy 수평선 높이 · level 세로선 맞추기 · tilt 일부러 기울일 각도
+// point: 카페에서 잔이 아니라 사람이 누른 곳을 주인공으로 쓰는 구도
 // star: 앱이 스스로 찾은 것을 주인공으로 써도 되는 구도 (true면 무엇이든, 이름을 적으면 그것만)
-import { side, turn, move, done, ask, needTele, needWide } from './common.js';
+import { side, turn, move, done, ask, needTele, needWide, UP, DOWN } from './common.js';
+import { EXTRA } from './extra.js';
 import { SELFIE } from './selfie.js';
-const UP = ['너무 올려다보고 있어요. 폰을 조금 세우세요', '폰을 낮추고 위쪽을 올려다보세요'],
-  DOWN = ['높은 곳에서 폰을 아래로 더 숙이세요', '너무 내려다보고 있어요. 폰을 조금 세우세요'];
 export const STORIES = {
   selfie: SELFIE, // 셀카 (selfie.js)
   wild: {
@@ -145,7 +145,7 @@ export const STORIES = {
       tips: ['뒤쪽이 어두워야 김이 하얗게 보여요', '창문을 잔 뒤나 옆에 두면 김이 빛나요', '잔 위쪽을 넓게 비워두세요', '음료가 나오자마자 바로 찍으세요'] },
     hand: { name: '손이 들어온 순간', text: '잔을 드는 손까지 한 장에', ask: '잔이나 손을 톡 눌러주세요', to: [0.5, 0.54],
       tips: ['손이 들어오면 정물이 이야기가 돼요', '손은 화면 모서리에서 대각선으로 들어오게 하세요', '따르거나 젓는 움직임을 이어서 찍어보세요', '소매 색을 테이블과 어울리게 해보세요'] },
-    seat: { name: '맞은편 빈자리', text: '내 잔 너머로 보이는 빈 의자', ask: '빈 의자를 톡 눌러주세요', to: ['third', 0.36],
+    seat: { point: true, name: '맞은편 빈자리', text: '내 잔 너머로 보이는 빈 의자', ask: '빈 의자를 톡 눌러주세요', to: ['third', 0.36],
       tips: ['빈 의자를 함께 담으면 누군가를 기다리는 것 같아요', '내 잔은 아래쪽에 크게 걸쳐두세요', '의자에 가방이나 외투를 걸쳐도 좋아요', '창가 자리가 가장 잘 어울려요'] },
     glow: { name: '유리잔 속 빛', text: '빛이 지나는 음료를 가득', tele: 2, ask: '빛나는 잔을 톡 눌러주세요', to: [0.5, 0.52],
       tips: ['빛을 잔 뒤에 두면 음료가 보석처럼 빛나요', '테이블에 생긴 빛무늬도 함께 담아보세요', '얼음이 녹기 전에 찍으세요', '잔에 묻은 손자국을 먼저 닦으세요'] },
@@ -183,6 +183,7 @@ export const STORIES = {
       tips: ['둘레가 한 가지 색이면 다른 색 하나가 주인공이 돼요', '빨강이나 노랑이 가장 먼저 눈에 들어와요', '다른 색이 섞이지 않게 가까이 가세요', '흐린 날에는 색이 더 진해 보여요'] },
   },
 };
+for (const [scene, list] of Object.entries(EXTRA)) Object.assign(STORIES[scene], list); // 더 다양한 구도 (extra.js)
 export const isStory = (scene, key) => !!STORIES[scene]?.[key];
 export const names = (scene) => Object.fromEntries(Object.entries(STORIES[scene]).map(([k, m]) => [k, { name: m.name }]));
 // 예시 그림 제목과 조언 목록에 더할 것

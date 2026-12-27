@@ -48,7 +48,7 @@ export const pickMode = (m) => (m.full ? (m.h < 0.45 ? 'bg' : 'full') : m.head >
 // 자동에서 차례로 권할 구도. 첫 번째가 지금 화면에 가장 어울리는 것
 export const autoList = (m) => [
   pickMode(m),
-  ...(m.full ? (m.h < 0.45 ? ['line', 'step', 'back', 'sit', 'full', 'low'] : ['low', 'wind', 'back', 'sit', 'bg', 'close', 'dutch']) : ['close', 'half', 'gaze', 'window', 'high', 'center', 'thirds']),
+  ...(m.full ? (m.h < 0.45 ? ['line', 'step', 'back', 'sit', 'full', 'low', 'toward', 'below'] : ['low', 'wind', 'back', 'sit', 'bg', 'close', 'dutch', 'toward', 'below', 'cast']) : ['close', 'half', 'gaze', 'window', 'high', 'center', 'thirds', 'glance', 'cradle', 'rain']),
 ];
 
 // st: 직전 상태(흔들림 방지용) {side, ok}

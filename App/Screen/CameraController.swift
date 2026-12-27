@@ -1,6 +1,5 @@
 import AVFoundation
 import AVKit
-import PhotosUI
 import UIKit
 
 /// 카메라 화면. 배치와 손동작, 버튼을 각 기능에 연결한다
@@ -23,7 +22,6 @@ final class CameraController: UIViewController {
     private let settings = QuickMenu()
     private let overlay = PassView() // 안내 문구와 구도 그림. 폰을 돌리면 이것만 돈다
     private let burstLabel = PillLabel()
-    private let pick = UIButton.round("photo.on.rectangle", "사진 고르기", size: 40)
     private let wipe = UIButton(type: .custom)
     private let example = ExampleView()
     private let lockLabel = PillLabel()
@@ -83,7 +81,7 @@ final class CameraController: UIViewController {
         flash.isUserInteractionEnabled = false
         for item in [drawing, message, example] as [UIView] { overlay.addSubview(item) }
         for item in [focusBox, flash, wipe, overlay, zoomBar] as [UIView] { stage.addSubview(item) }
-        for item in [stage, modeBar, thumb, shutter, flip, settings, sceneMenu, lockLabel, burstLabel, pick, count] as [UIView] { view.addSubview(item) }
+        for item in [stage, modeBar, thumb, shutter, flip, settings, sceneMenu, lockLabel, burstLabel, count] as [UIView] { view.addSubview(item) }
 
         thumb.frame.size = CGSize(width: 48, height: 48)
         thumb.backgroundColor = UIColor(white: 0.17, alpha: 1)
@@ -135,7 +133,6 @@ final class CameraController: UIViewController {
         // 16:9에서는 위쪽 메뉴와 구도 줄이 화면 위에 겹치므로 안내가 그 자리를 피하게 한다
         margin = wide ? (top: max(0, top - stage.frame.minY), bottom: 108) : (top: 0, bottom: 64)
         settings.center = CGPoint(x: 34, y: top - 24)
-        pick.center = CGPoint(x: size.width - 34, y: top - 24)
         place(sceneMenu, CGPoint(x: size.width / 2, y: top - 24), width: size.width - 124)
         place(lockLabel, CGPoint(x: size.width / 2, y: top + 64))
         place(burstLabel, CGPoint(x: size.width / 2, y: top + 104))
@@ -273,7 +270,6 @@ final class CameraController: UIViewController {
         }, for: .touchUpInside)
         wipe.addAction(UIAction { [weak self] _ in self?.guide.wipe() }, for: .touchUpInside)
         thumb.addAction(UIAction { [weak self] _ in self?.openAlbum() }, for: .touchUpInside)
-        pick.addAction(UIAction { [weak self] _ in self?.pickPhoto() }, for: .touchUpInside)
     }
 
     /// 위쪽 메뉴나 설명 카드의 제안에서 구도를 골랐을 때
@@ -486,7 +482,9 @@ final class CameraController: UIViewController {
 
     private func refreshThumb() {
         let first = album.shots.first
-        thumb.setImage(first.flatMap { album.picture($0, side: 160) }, for: .normal)
+        // 찍은 사진이 없어도 눌러서 갤러리 사진을 살펴볼 수 있다
+        let none = UIImage(systemName: "photo.on.rectangle")?.withTintColor(.white, renderingMode: .alwaysOriginal)
+        thumb.setImage(first.map { album.picture($0, side: 160) } ?? none, for: .normal)
         refreshCount()
     }
 
@@ -498,11 +496,7 @@ final class CameraController: UIViewController {
     }
 
     private func openAlbum() {
-        guard !album.shots.isEmpty else { return message.brief("아직 찍은 사진이 없어요") }
-        present(AlbumController(album: album, guide: guide, outside: nil))
-    }
-
-    private func present(_ screen: AlbumController) {
+        let screen = AlbumController(album: album, guide: guide)
         showingAlbum = true
         release()
         camera.stopBurst()
@@ -522,14 +516,6 @@ final class CameraController: UIViewController {
         AppDelegate.upright = false // 앨범은 폰을 따라 돈다
         present(screen, animated: true)
     }
-
-    private func pickPhoto() {
-        var setup = PHPickerConfiguration()
-        setup.filter = .images
-        let picker = PHPickerViewController(configuration: setup)
-        picker.delegate = self
-        present(picker, animated: true)
-    }
 }
 
 extension CameraController: UIGestureRecognizerDelegate {
@@ -537,26 +523,5 @@ extension CameraController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let target = touch.view else { return true }
         return !target.isDescendant(of: zoomBar) && !target.isDescendant(of: example) && !(target is UIControl)
-    }
-}
-
-extension CameraController: PHPickerViewControllerDelegate {
-    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-        picker.dismiss(animated: true) { [weak self] in self?.load(results.first?.itemProvider) }
-    }
-
-    private func load(_ source: NSItemProvider?) {
-        guard let source, source.canLoadObject(ofClass: UIImage.self) else { return }
-        source.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
-            let image = object as? UIImage
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if let image {
-                    self.present(AlbumController(album: self.album, guide: self.guide, outside: image))
-                } else {
-                    self.message.brief("이 사진은 열 수 없어요", "다른 사진을 골라주세요")
-                }
-            }
-        }
     }
 }

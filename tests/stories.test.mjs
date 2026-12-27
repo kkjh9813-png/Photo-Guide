@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EXAMPLES } from '../brain/guide/examples.js';
 import { STORIES } from '../brain/guide/stories.js';
+import { EXTRA } from '../brain/guide/extra.js';
 import { decide } from '../brain/detect/decide.js';
 import { readPlace } from '../brain/detect/place.js';
 import { ideas } from '../brain/guide/ideas.js';
@@ -132,5 +133,17 @@ test('카페의 새 구도는 가장 큰 물건을 주인공으로 쓰고, 빈 �
 test('각도를 정해 둔 구도에서는 다른 각도 조언이 끼어들지 않는다', () => {
   const prow = pickRun('city', 'prow', { down: -30, city: rough(180, 240), before: () => B.tap(0.5, 0.4) });
   assert.doesNotMatch(prow.tip, /폰을 세우고 뒤로/);
+  B.pick('', 'auto');
+});
+test('따르는 손과 바의 손은 잔이 보여도 눌러야 하고, 새 구도는 필요한 것을 알려 준다', () => {
+  const things = [cup(0.3, 0.3, 0.3, 0.3)];
+  assert.match(pickRun('cafe', 'pour', { things }).text, /따르는 곳을 톡/);
+  assert.match(pickRun('cafe', 'bar', { things, zoom: 2 }).text, /일하는 손을 톡/);
+  for (const [scene, list] of Object.entries(EXTRA)) for (const [key, m] of Object.entries(list)) assert.equal(needs[scene + '-' + key], m.need, key);
+  B.pick('', 'auto');
+});
+test('안개가 보이면 안개 구도를 먼저 권한다', () => {
+  const e = pickRun('wild', 'tiny', { pose: joints(0.33, 0.6, 0.2), place: { outdoor: 0.9, fog: 0.9 }, n: 40 }).example;
+  assert.ok(e.ideas.some((i) => i.key === 'wild-fog' && i.seen), JSON.stringify(e.ideas));
   B.pick('', 'auto');
 });

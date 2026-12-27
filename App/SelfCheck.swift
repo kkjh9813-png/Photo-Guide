@@ -33,12 +33,10 @@ enum SelfCheck {
         let album = album()
         let guide = Guide()
         guard let image = UIImage(named: "cafe-center") else { return finish() }
-        let page = AlbumController(album: album, guide: guide, outside: nil)
+        let page = AlbumController(album: album, guide: guide)
         page.modalPresentationStyle = .fullScreen
         screen.present(page, animated: false)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
-            sizes(page.view, "앨범")
-            log(texts(page.view).contains { $0.contains("좋아요") || $0.contains("맞아요") || $0.contains("눌러") }, "앨범 안내: \(texts(page.view))")
+        looking(page, album) {
             saving(page, album) {
                 choosing(page, album)
                 page.dismiss(animated: false)
@@ -53,21 +51,50 @@ enum SelfCheck {
         }
     }
 
+    /// 처음에는 사진 모음이 보이고, 사진을 열면 사진만, '구도 제안'을 눌러야 안내가 보이는지 본다
+    private static func looking(_ page: AlbumController, _ album: AlbumStore, then: @escaping () -> Void) {
+        func button(_ title: String) -> UIButton? { all(page.view, UIButton.self).first { $0.title(for: .normal) == title || $0.accessibilityLabel == title } }
+        func words() -> [String] { all(page.view, MessageView.self).flatMap(texts) }
+        func after(_ seconds: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: run) }
+        after(1.5) {
+            guard let grid = all(page.view, PhotoGrid.self).first else { return log(false, "사진 모음") }
+            sizes(page.view, "사진 모음")
+            log(!grid.isHidden && words().isEmpty && button("갤러리에서 사진 고르기")?.isHidden == false && button("구도 제안")?.isHidden == true, "앨범을 열면 사진 모음이 먼저 보임")
+            grid.onOpen?(album.shots[0])
+            after(2) {
+                sizes(page.view, "사진 한 장")
+                log(grid.isHidden && words().isEmpty && all(page.view, GuideView.self).allSatisfy(\.shapes.isEmpty) && button("갤러리에서 사진 고르기")?.isHidden == true, "사진을 열면 사진만 보임: \(words())")
+                picture(page.view, "photo")
+                button("구도 제안")?.sendActions(for: .touchUpInside)
+                after(5) {
+                    log(words().contains { $0.contains("좋아요") || $0.contains("맞아요") || $0.contains("눌러") }, "구도 제안: \(words())")
+                    picture(page.view, "suggest")
+                    button("구도 제안")?.sendActions(for: .touchUpInside)
+                    log(words().isEmpty && all(page.view, GuideView.self).allSatisfy(\.shapes.isEmpty), "다시 누르면 사진만 남음")
+                    button("구도 제안")?.sendActions(for: .touchUpInside)
+                    after(3, then)
+                }
+            }
+        }
+    }
+
     /// 모두 저장한 뒤 안내가 돌아오고, 다른 사진이 열리고, 다시 저장할 때 물어보는지 본다
     private static func saving(_ page: AlbumController, _ album: AlbumStore, then: @escaping () -> Void) {
         func buttons(_ view: UIView) -> [UIButton] { (view as? UIButton).map { [$0] } ?? view.subviews.flatMap(buttons) }
         func tool(_ title: String) -> UIButton? { buttons(page.view).first { $0.title(for: .normal) == title } }
         func film() -> [UIButton] { buttons(page.view).filter { $0.accessibilityLabel == "사진" }.sorted { $0.frame.minX < $1.frame.minX } }
         func after(_ seconds: Double, _ run: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: run) }
-        let before = texts(page.view).first, old = album.shots
+        func words() -> [String] { all(page.view, MessageView.self).flatMap(texts) }
+        let before = words().first, old = album.shots
         tool("모두 저장")?.sendActions(for: .touchUpInside)
         after(6) {
             log(album.shots.count == 2 && album.shots.allSatisfy(\.saved), "사진 앱에 모두 저장")
             log(old.allSatisfy { album.picture($0, side: 160) != nil }, "저장해서 이름이 바뀐 사진도 열림")
-            log(before != nil && texts(page.view).first == before, "저장 알림 뒤 안내가 돌아옴: \(texts(page.view).first ?? "-")")
+            log(before != nil && words().first == before, "저장 알림 뒤 안내가 돌아옴: \(words())")
             film().last?.sendActions(for: .touchUpInside)
             after(1) {
                 log(film().count == 2 && film().last?.layer.borderWidth ?? 0 > 0, "모두 저장한 뒤 다른 사진 열기")
+                log(words().isEmpty, "다른 사진을 열면 다시 사진만 보임: \(words())")
                 tool("저장")?.sendActions(for: .touchUpInside)
                 after(1.5) {
                     let box = page.presentedViewController as? UIAlertController
@@ -78,10 +105,12 @@ enum SelfCheck {
         }
     }
 
-    /// '선택'을 누르면 사진 모음이 열리고, 고른 장수에 따라 버튼이 켜지고, 취소하면 사진 보기로 돌아오는지 본다
+    /// 뒤로 가면 사진 모음으로 돌아가고, '선택'을 누르면 고른 장수에 따라 버튼이 켜지고, 취소하면 다시 사진 모음인지 본다
     private static func choosing(_ page: AlbumController, _ album: AlbumStore) {
         guard let root = page.view, let grid = all(root, PhotoGrid.self).first else { return log(false, "사진 모음") }
         func tool(_ title: String) -> UIButton? { all(root, UIButton.self).first { $0.title(for: .normal) == title } }
+        all(root, UIButton.self).first { $0.accessibilityLabel == "사진 모음으로 돌아가기" }?.sendActions(for: .touchUpInside)
+        log(!grid.isHidden && !grid.picking, "사진에서 뒤로 가면 사진 모음")
         tool("선택")?.sendActions(for: .touchUpInside)
         root.layoutIfNeeded()
         log(!grid.isHidden && grid.picked.isEmpty && tool("삭제")?.isEnabled == false && tool("저장")?.isEnabled == false, "선택: 고르기 전에는 삭제와 저장이 꺼짐")
@@ -91,7 +120,7 @@ enum SelfCheck {
         tool("모두 해제")?.sendActions(for: .touchUpInside)
         log(grid.picked.isEmpty && texts(root).contains("사진을 고르세요"), "모두 해제")
         tool("취소")?.sendActions(for: .touchUpInside)
-        log(grid.isHidden && tool("모두 저장") != nil && album.shots.count == 2, "취소하면 사진 보기로 돌아옴")
+        log(!grid.isHidden && !grid.picking && tool("모두 저장") != nil && album.shots.count == 2, "취소하면 사진 모음으로 돌아옴")
     }
 
     /// 갤러리가 취소, 거절, 실패로 답하면 앱의 사진이 남고, 지웠다고 답하면 함께 지워지는지 본다
@@ -316,7 +345,7 @@ enum SelfCheck {
             log(abs(box.height / box.width - ratio.long) < 0.01 && root.bounds.contains(box) && box.width == root.bounds.width, "비율 \(ratio.rawValue): 옆이 비지 않음 \(box)")
             if ratio == .wide {
                 let above = zip(now, before).filter { $1.minY < 120 }, below = root.subviews.filter { $0 is UIButton && $0.frame.minY > 400 }.map(\.frame)
-                log(above.count == 3 && above.allSatisfy { $0 == $1 } && below.count == 3 && below.allSatisfy { $0.minY >= box.maxY && $0.maxY < root.bounds.height - 12 }, "16:9: 위쪽 버튼은 제자리, 촬영 버튼은 화면 아래 \(below)")
+                log(above.count == 2 && above.allSatisfy { $0 == $1 } && below.count == 3 && below.allSatisfy { $0.minY >= box.maxY && $0.maxY < root.bounds.height - 12 }, "16:9: 위쪽 버튼은 제자리, 촬영 버튼은 화면 아래 \(below)")
                 wideShot(screen, stage)
             } else {
                 log(now == before, "비율 \(ratio.rawValue): 버튼은 제자리")
@@ -396,7 +425,7 @@ enum SelfCheck {
             row.onPick = { label.text = "고름 " + $0 }
             row.update(["자동", "삼분할", "중앙", "전신", "상반신"].enumerated().map { Brain.Mode(key: $1, name: $1, on: $0 == 0) })
         }
-        let page = AlbumController(album: album, guide: Guide(), outside: nil)
+        let page = AlbumController(album: album, guide: Guide())
         page.modalPresentationStyle = .fullScreen
         screen.present(page, animated: false)
     }

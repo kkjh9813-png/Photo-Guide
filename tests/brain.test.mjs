@@ -77,7 +77,7 @@ test('찍기 전에도 어두우면 알려 준다', () => assert.match(run({ lan
 test('밝으면 빛 안내가 없다', () => assert.equal(run({}).light, ''));
 test('예시 그림이 모두 있다', () => {
   const keys = Object.keys(EXAMPLES);
-  assert.equal(keys.length, 143);
+  assert.equal(keys.length, 214);
   for (const k of keys) assert.ok(fs.existsSync(new URL(`../App/Assets.xcassets/Examples/${k}.imageset/${k}.png`, import.meta.url)), k);
   assert.equal(run({ things: [cup(0.3, 0.05, 0.4, 0.4)] }).example.key, 'cafe-center');
   assert.equal(run({ pose: joints(0.3, 0.1, 0.8) }).example.key, 'person-full');

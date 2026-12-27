@@ -2,7 +2,7 @@
 import { near, move, done, ask, needTele, needTop } from './common.js';
 import { names } from './stories.js';
 export const modes = { auto: { name: '자동' }, thirds: { name: '삼분할' }, center: { name: '중앙' }, close: { name: '확대' }, top: { name: '바로 위에서' }, ...names('free') };
-export const autoList = () => ['auto', 'close', 'lone', 'color', 'center', 'repeat', 'top', 'through'];
+export const autoList = () => ['auto', 'close', 'lone', 'color', 'center', 'repeat', 'top', 'through', 'dial', 'scale', 'raise', 'talk', 'ring', 'drops', 'me'];
 const TIP = {
   center: '배경이 단순할 때 가운데가 힘이 있어요',
   close: '꽃이나 작은 물건은 화면을 채울 만큼 크게 담아보세요',

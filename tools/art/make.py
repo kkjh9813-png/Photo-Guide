@@ -1,4 +1,4 @@
-# 예시 그림 143장 (모두 새로 그린 것), 300x400
+# 예시 그림 214장 (모두 새로 그린 것), 300x400
 # 준비: pip install playwright && playwright install chromium   실행: python tools/art/make.py   일부만: python tools/art/make.py selfie-
 import os,json,sys
 from playwright.sync_api import sync_playwright
@@ -108,6 +108,8 @@ from stories import pictures  # 흔하지 않은 구도 76장
 A.update(pictures(globals()))
 from selfie import pictures as selfies  # 셀카 16장
 A.update(selfies(globals()))
+from extra import pictures as extras  # 더 다양한 구도 71장
+A.update(extras(globals()))
 if len(sys.argv)>1: A={k:v for k,v in A.items() if k.startswith(sys.argv[1])}  # 앞글자가 같은 것만 다시 그린다
 
 G={'t':([100,200],[133.3,266.7]),'c':([150],[144]),'f':([150],[48,348]),'x':([150],[200]),'h':([100,200],[200]),'a':([150],[180]),'c2':([150],[224]),'l':([150],[256]),'o':([150],[360]),'d':([150],[220]),'pc':([150],[160]),'ph':([150],[144]),'pb':([150],[232]),'cs':([150],[220]),'r':([150],[168]),'v':([150],[])}

@@ -11,7 +11,7 @@ export const modes = {
   up: { name: '올려다보기' },
   ...names('city'),
 };
-export const autoList = () => ['auto', 'shape', 'detail', 'prow', 'wide', 'rhythm', 'dark', 'up', 'mirror', 'slash'];
+export const autoList = () => ['auto', 'shape', 'detail', 'prow', 'wide', 'rhythm', 'dark', 'up', 'mirror', 'slash', 'door', 'arcade', 'corner', 'zigzag', 'eras', 'dome'];
 const TIP = {
   detail: '창문이나 간판 하나만 크게 담으면 색다른 사진이 돼요',
   wide: '0.5배는 가까이 서도 건물과 거리가 함께 담겨요',

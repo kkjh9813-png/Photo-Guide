@@ -30,7 +30,7 @@ export function rate(key, m) {
     need = needs[id];
   let v = 0.8;
   if (need) v += visible(id) ? (S.scene === 'cafe' ? 0.3 : 0.5) : -0.3;
-  const asks = S.scene === 'cafe' ? key === 'seat' : own?.ask || TAP.has(id);
+  const asks = S.scene === 'cafe' ? own?.point : own?.ask || TAP.has(id);
   if (asks && !S.marks.length) {
     if (!own || !S.star || !fits(own, S.star)) v -= 0.6;
     else if (own.star !== true) v += 0.4; // 이 구도에 꼭 맞는 주제를 찾았다

@@ -55,6 +55,13 @@ final class MessageView: UIView {
         }
     }
 
+    /// 안내와 알림을 모두 지운다
+    func clear() {
+        latest = nil
+        holdUntil = .distantPast
+        set("", "", false)
+    }
+
     private func set(_ text: String, _ detail: String, _ ok: Bool, _ note: String = "") {
         if main.text != text {
             main.text = text

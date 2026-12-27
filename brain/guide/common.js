@@ -68,3 +68,6 @@ export function betterZoom(zoom, dir, ratio) {
   const z = Math.round(Math.max(1, Math.min(3, zoom / ratio)) * 10) / 10;
   return (dir > 0 ? z > zoom + 0.08 : z < zoom - 0.08) ? z : null;
 }
+// 폰 각도가 벗어났을 때의 문구 [더 숙여야 할 때, 더 들어야 할 때]
+export const UP = ['너무 올려다보고 있어요. 폰을 조금 세우세요', '폰을 낮추고 위쪽을 올려다보세요'],
+  DOWN = ['높은 곳에서 폰을 아래로 더 숙이세요', '너무 내려다보고 있어요. 폰을 조금 세우세요'];

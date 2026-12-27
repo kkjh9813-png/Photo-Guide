@@ -82,7 +82,7 @@ const perms = (n) =>
         ];
 // 자동에서 차례로 권할 구도 (n은 찾은 물건 수)
 export const autoList = (n) =>
-  n < 1 ? ['auto'] : n === 1 ? ['center', 'close', 'crop', 'thirds', 'glow', 'side', 'shadow'] : n === 2 ? ['diag', 'close', 'top', 'crop', 'thirds'] : ['tri', 'top', 'close', 'crop'];
+  n < 1 ? ['auto'] : n === 1 ? ['center', 'close', 'crop', 'thirds', 'glow', 'side', 'shadow', 'outside', 'stacked', 'bite'] : n === 2 ? ['diag', 'close', 'top', 'crop', 'thirds', 'page'] : ['tri', 'top', 'close', 'crop', 'row'];
 const GROUP = { center: 0.52, close: 0.5, top: 0.5, side: 0.55 }; // 물건 전체를 가운데로. 숫자는 세로 자리
 export function advise(items, mode, zoom, st, x) {
   const s = st.ok ? 1.6 : 1,

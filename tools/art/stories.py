@@ -172,4 +172,5 @@ def pictures(m):
     A['now-tri']=(m['cloth']+m['cup'](150,116,38)+m['cake'](78,268,38)+m['book'](226,272,.9)+found('M150 116L78 268L226 272z'),([150],[200]))
     A['now-frame']=(bg('#4a3f37')+path('M58 52h184v296H58z','url(#day)')+path('M58 250h184v98H58z','url(#grass)')+tree(150,276,1.15)+found('M58 52h184v296H58z'),([150],[200]))
     A['now-sym']=(m['arch']+found('M150 24v352'),([150],[]))
+    m['kit']=dict(bg=bg,dark=dark,soft=soft,flip=flip,path=path,line=line,dot=dot,windows=windows,block=block,leaf=leaf,branch=branch,clip=clip,chair=chair,sit=sit,far=far,mountain=mountain,skyline=skyline,grass=grass)  # extra.py도 쓴다
     return A

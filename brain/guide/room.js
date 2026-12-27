@@ -12,7 +12,7 @@ export const modes = {
   detail: { name: '소품 확대' },
   ...names('room'),
 };
-export const autoList = () => ['center', 'wide', 'empty', 'corner', 'beam', 'floor', 'detail', 'window', 'door', 'curtain'];
+export const autoList = () => ['center', 'wide', 'empty', 'corner', 'beam', 'floor', 'detail', 'window', 'door', 'curtain', 'desk', 'shelf', 'glow', 'leafy', 'pet', 'linen', 'cook'];
 const TIP = {
   center: '벽을 마주 보고 서면 방이 반듯하고 정돈돼 보여요',
   thirds: '가구나 조명을 한쪽에 두고 반대쪽은 비워보세요',

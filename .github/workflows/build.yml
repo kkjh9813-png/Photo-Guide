@@ -3,25 +3,48 @@ name: Build iPhone app
 on:
   push:
   workflow_dispatch:
+    inputs:
+      mac: # 애플 칩 자리가 없어 시작하지 못할 때만 인텔을 고른다. 더 오래 걸려 무료 사용량을 많이 쓴다
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
+      minutes: # 이 시간이 지나면 멈춘다. 남은 무료 사용량을 넘기지 않게 할 때 줄인다
+        type: number
+        default: 25
 permissions:
   contents: read
 concurrency:
   group: build
   cancel-in-progress: true
 jobs:
-  build:
-    runs-on: macos-26 # 자리가 없어 시작하지 못하면 macos-26-intel로 바꿀 수 있지만, 한 번에 약 38분이 걸린다(애플 칩은 약 6분)
-    timeout-minutes: 25
+  brain: # 구도 판단 검사는 맥이 필요 없어 값이 싼 리눅스에서 한다. 실패하면 설치 파일도 만들지 않는다
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - name: 구도 판단 코드 묶기와 검사
-        run: |
+      - run: |
           npx --yes esbuild@0.25.0 brain/main.js --bundle --format=iife --charset=utf8 --target=es2020 --outfile=App/Resources/brain.js
           node --test tests/*.mjs
+  build:
+    needs: brain
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: ${{ fromJSON(inputs.minutes || '25') }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: 가상 아이폰 미리 켜기
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if x['name']=='iPhone 17']; print(d[-1]['udid'])")
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+      - name: 구도 판단 코드 묶기
+        run: npx --yes esbuild@0.25.0 brain/main.js --bundle --format=iife --charset=utf8 --target=es2020 --outfile=App/Resources/brain.js
       - name: Xcode 프로젝트 만들기
         run: |
-          which xcodegen || brew install xcodegen
-          xcodegen generate
+          # 완성된 파일을 받는다. brew는 인텔 맥에서 8분 동안 새로 만든다. 내용이 바뀌었으면 멈춘다
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+          echo "a2e905fb68446e9bb4008cdfe2e13e3f176d0cbcca828b71770f8e53fca91b73  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: 앱 빌드
         run: |
           set -o pipefail
@@ -48,8 +71,7 @@ jobs:
           retention-days: 30
       - name: 갤러리와 함께 지우기, 밀어서 고르기 확인
         run: |
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if x['name']=='iPhone 17']; print(d[-1]['udid'])")
-          xcrun simctl bootstatus "$ID" -b > /dev/null
+          xcrun simctl bootstatus "$ID" -b > /dev/null; date
           # 사진 권한은 명령으로 줄 수 없다. 이 검사가 권한 창에서 '전체 접근 허용'을 누르고, 다음 점검이 그 권한을 이어 쓴다
           xcodebuild test -project PhotoGuide.xcodeproj -scheme DeleteTests -destination "id=$ID" -derivedDataPath sim \
             CODE_SIGNING_ALLOWED=NO > ui.log 2>&1 || { grep -E "CHECK|error:|Failing|failed" ui.log | uniq | cut -c1-3000 | head -40; exit 1; }
@@ -59,13 +81,12 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project PhotoGuide.xcodeproj -scheme PhotoGuide -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim \
+            -destination "id=$ID" -derivedDataPath sim \
             CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep "error:" sim.log | sort -u; exit 1; }
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if x['name']=='iPhone 17']; print(d[-1]['udid'])")
-          xcrun simctl bootstatus "$ID" -b > /dev/null
+          xcrun simctl bootstatus "$ID" -b > /dev/null; date
           xcrun simctl install "$ID" sim/Build/Products/Debug-iphonesimulator/PhotoGuide.app
           xcrun simctl privacy "$ID" grant camera com.photoguide.camera || true
-          (sleep 200; xcrun simctl terminate "$ID" com.photoguide.camera) > /dev/null 2>&1 &
+          (sleep 300; xcrun simctl terminate "$ID" com.photoguide.camera) > /dev/null 2>&1 &
           xcrun simctl launch --console-pty "$ID" com.photoguide.camera -selfcheck "$PWD/tests/photos" > check.log 2>&1 || true
           grep -E "CHECK|오류|못함|Fatal|error|crash|constraint" check.log | head -400
           BOX="$(xcrun simctl get_app_container "$ID" com.photoguide.camera data)/tmp"

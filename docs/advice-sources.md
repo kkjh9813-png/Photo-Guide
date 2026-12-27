@@ -81,7 +81,7 @@
 
 여백(네거티브 스페이스), 이끄는 선(리딩 라인), 삼분할, 삼각형, 액자, 대칭은 사용자가 이름을 들어 요청한 널리 알려진 구도 원칙이다. 특정 글에서 옮긴 문장은 없다. 자리를 고르는 점수(선은 삼분할 선에, 주제는 잘리지 않게, 선과 주제는 서로 반대쪽에, 대각선은 모서리에서 시작)는 이 원칙을 숫자로 바꾼 어림값이다(`brain/guide/compose.js`의 `best`).
 
-## 셀카 구도 16가지 (`brain/guide/selfie.js`)
+## 셀카 구도 21가지 (`brain/guide/selfie.js`)
 
 앞 카메라로 팔을 뻗어 찍는 상황에 맞춰 **원리만** 참고해 새로 썼다. 아래 글은 **검색 결과에 나온 요약만** 확인했다(2026-12-26). 표에 없는 것은 널리 알려진 촬영 상식이고, 각도와 얼굴 크기는 앱에 맞게 정한 어림값이다.
 
@@ -91,3 +91,21 @@
 | 창가 빛 | 창문을 마주 보기, 부드러운 빛 | [Adorama](https://www.adorama.com/alc/how-to-take-a-good-selfie/), [Digital Trends](https://digitaltrends.com/photography/how-to-take-a-selfie) |
 | 삼분할, 배경과 함께 | 얼굴을 한쪽에 두고 배경 보여 주기 | [Insta360](https://www.insta360.com/blog/tips/8-tips-for-better-smartphone-selfies.html) |
 | "팔을 조금 더 뻗으세요" | 가까이서 찍으면 코가 커 보인다(약 30cm에서 코 밑이 약 30% 넓게 나옴) | [Rutgers 대학교](https://www.rutgers.edu/news/selfies-drive-self-image-and-may-lead-many-seek-plastic-surgery) |
+
+## 더 다양한 구도 71가지 (`brain/guide/extra.js` 66가지, `selfie.js` 뒤쪽 5가지)
+
+2026-12-27에 검색 결과의 **요약만** 확인했다(원문은 열어 보지 못했다). 문장과 사진은 가져오지 않았고, 원리만 새로 썼다. 표에 없는 구도와 크기, 각도, 배율은 널리 알려진 촬영 상식과 앱에 맞게 정한 어림값이다.
+
+| 앱의 구도 | 참고한 원리 | 출처 |
+| --- | --- | --- |
+| 안개 속 한 사람, 안개 위 빌딩, 겹겹의 산 | 안개가 멀리 있는 층의 대비를 낮춰 겹을 나누고, 빈 곳도 구성이 된다 | [Adorama](https://www.adorama.com/alc/better-fog-and-mist-fall-photography/), [Improve Photography](https://improvephotography.com/52199/use-fog-compositional-element-landscape-photos/) |
+| 비스듬한 물가, 쓰러진 나무 길 | 물길과 앞쪽의 선이 안으로 이끄는 구성 | [Digital Photography School](https://digital-photography-school.com/s-curve-landscape-photography-composition-technique/) |
+| 에스컬레이터 위로, 계단 위에서 보기, 계단 지그재그 | 모이는 선, 위에서 본 계단 무늬 | [Expert Photography](https://expertphotography.com/15-tips-for-breathtaking-urban-photography), [Amateur Photographer](https://amateurphotographer.com/technique/expert_advice/photographing-staircases) |
+| 불빛이 흐르는 길, 전철이 지나갈 때 | 차 불빛의 긴 선을 구성에 쓰기 | [Canon](https://www.canon-europe.com/get-inspired/tips-and-techniques/composition-tips-urban-cityscapes/) |
+| 벽 그림자와 나란히, 물건의 긴 그림자 | 그림자를 주인공으로 | [SLR Lounge](https://www.slrlounge.com/shadow-photography-tips-and-ideas-for-using-shadows-in-your-photos/) |
+| 큰 것 앞 작은 것, 옛것과 새것 | 대비되는 둘을 한 장에 | [Expert Photography](https://expertphotography.com/photoshoot-ideas) |
+| 바 너머의 손, 한 입 먹은 뒤, 따르는 순간 | 손과 먹는 순간으로 이야기 만들기 | [Expert Photography](https://expertphotography.com/smartphone-food-photography) |
+| 쌓아 올리기, 줄 세운 잔 | 쌓기와 겹치기로 깊이 만들기 | [Great Big Photography World](https://greatbigphotographyworld.com/food-photography-composition/) |
+| 흐트러진 이불 | 정리하지 않은 침대와 아침 빛 | [Popsa](https://popsa.com/perspectives/how-to-make-interiors-feel-alive-in-photographs/) |
+| 선반 한 칸 | 방 전체보다 한 곳에 집중하고 옆을 비우기 | [Havenly](https://havenly.com/blog/how-to-beautiful-home-photos-with-your-phone) |
+| 내 그림자, 손을 앞으로 | 해를 등지고 그림자 담기, 손을 화면에 넣기 | [Improve Photography](https://improvephotography.com/?p=33394), [Expert Photography](https://expertphotography.com/selfie-poses) |

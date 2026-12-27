@@ -40,7 +40,7 @@ node --test tests/*.mjs
 
 GitHub에 올리면 다음을 자동으로 확인한다.
 
-1. 구도 판단 검사 85개
+1. 구도 판단 검사 87개
 2. 아이폰용 빌드와 설치 파일(IPA) 만들기
 3. 가상 아이폰 17에서 앱을 켜 화면 배치, 안내 돌리기, 비율, 배경 흐림, 사진 보관, 여러 장 고르기, 인식 점검
 4. 맥에서 사람 관절과 얼굴 인식 결과 출력
@@ -88,16 +88,17 @@ GitHub에 올리면 자동으로 빌드한다. 올리지 않고 다시 만들려
 | 줌 줄, 구도 줄, 안내 문구 모양, 초점 네모, 셔터, 예시 카드 | `App/Screen/` 의 각 파일 |
 | 사진 보관, 사진 앱에 저장 | `App/Album/AlbumStore.swift` |
 | 갤러리와 함께 지우기, 사진 권한 | `App/Album/Gallery.swift`, 권한 문구는 `project.yml` |
-| 여러 장 고르기 화면 | `App/Album/PhotoGrid.swift` |
+| 찍은 사진 화면(바둑판, 한 장 보기, 구도 제안) | `App/Album/AlbumController.swift`, 바둑판은 `PhotoGrid.swift` |
 | 사진 보기 화면, 삭제, Claude에 묻기 | `App/Album/AlbumController.swift` |
 | 사람과 물건 찾기 | `App/Guide/Eyes.swift` |
 | 인물·카페·풍경·건물·일반 안내 규칙과 문구 | `brain/guide/` 의 각 파일 |
 | 역광, 어두움, 흔들림, 얼굴 그늘, 눈 감음 기준과 문구 | `brain/guide/light.js` |
 | 흔하지 않은 구도 76가지 (이름, 설명, 조언, 자리) | `brain/guide/stories.js` |
+| 더 다양한 구도 66가지 (필요한 것도 함께) | `brain/guide/extra.js`, 그림은 `tools/art/extra.py` |
 | 왼쪽 위 예시 카드의 설명과 제안 | 내용은 `brain/guide/ideas.js`, 모양은 `App/Screen/ExampleView.swift`, `ExampleCard.swift` |
 | 즉석 구도 (선, 여백, 대칭 등으로 만들기) | 만드는 규칙과 문구는 `brain/guide/compose.js`, 화면에서 찾기는 `brain/detect/scan.js` |
 | 눈에 띄는 주제 찾기 | `brain/detect/star.js` |
-| 셀카 구도 16가지 | `brain/guide/selfie.js` |
+| 셀카 구도 21가지 | `brain/guide/selfie.js` |
 | 스냅 구도 7가지 | `brain/guide/snap.js` |
 | 사진가 조언의 기준과 문구 | `brain/guide/coach.js` |
 | 예시 그림 제목과 설명 | `brain/guide/examples.js` |

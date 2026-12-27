@@ -278,6 +278,7 @@ final class CameraController: UIViewController {
         guide.menu { [weak self] in self?.sceneMenu.fill($0) }
         sceneMenu.onPick = { [weak self] scene, mode in self?.choose(scene, mode) }
         example.onPick = { [weak self] scene, mode in self?.choose(scene, mode) }
+        example.onPose = { [weak self] key in self?.guide.pose(key) }
         modeBar.onPick = { [weak self] key in self?.guide.mode(key) }
         shutter.addAction(UIAction { [weak self] _ in self?.shoot() }, for: .touchUpInside)
         let burst = UILongPressGestureRecognizer(target: self, action: #selector(bursted))

@@ -4,6 +4,7 @@ import UIKit
 /// 카메라에 사람이 보이면 포즈 추천이, 지금 화면에서 만든 구도가 있으면 그 구도가 위쪽에 보인다
 final class ExampleCard: UIView {
     var onPick: ((_ scene: String, _ mode: String) -> Void)?
+    var onPose: ((_ key: String) -> Void)?
     var onClose: (() -> Void)?
     private let scroll = UIScrollView()
     private let list = UIStackView()
@@ -69,6 +70,8 @@ final class ExampleCard: UIView {
         firstPose = 0
         if !poses.isEmpty {
             add(title: "이런 포즈 어때요")
+            if !example.around.isEmpty { list.addArrangedSubview(label("지금 화면: " + example.around, 12, .semibold, .guideGreen)) }
+            list.addArrangedSubview(label("누르면 카메라 화면에 자세와 자리를 표시해요", 12, .regular, Self.soft))
             list.addArrangedSubview(poseBox)
             showPoses()
         }
@@ -102,18 +105,34 @@ final class ExampleCard: UIView {
             picture.layer.cornerRadius = 8
             picture.widthAnchor.constraint(equalToConstant: 72).isActive = true
             picture.heightAnchor.constraint(equalToConstant: 96).isActive = true
-            let words = UIStackView(arrangedSubviews: [label(pose.title, 15, .semibold, .white), label(pose.text, 13, .regular, Self.soft)])
+            var lines = [label(pose.title, 15, .semibold, .white), label(pose.text, 13, .regular, Self.soft)]
+            if pose.on {
+                lines.insert(label("화면에 표시 중 · 누르면 꺼요", 12, .semibold, .guideYellow), at: 0)
+            } else if !pose.why.isEmpty {
+                lines.insert(label(pose.why, 12, .semibold, .guideGreen), at: 0)
+            }
+            lines += pose.how.map(part)
+            let words = UIStackView(arrangedSubviews: lines)
             words.axis = .vertical
             words.spacing = 4
             let line = UIStackView(arrangedSubviews: [picture, words])
             line.spacing = 12
-            line.alignment = .center
-            poseBox.addArrangedSubview(line)
+            line.alignment = .top
+            line.isUserInteractionEnabled = false
+            line.translatesAutoresizingMaskIntoConstraints = false
+            let press = UIButton(configuration: Self.plate)
+            press.addSubview(line)
+            NSLayoutConstraint.activate([
+                line.topAnchor.constraint(equalTo: press.topAnchor, constant: 10), line.bottomAnchor.constraint(equalTo: press.bottomAnchor, constant: -10),
+                line.leadingAnchor.constraint(equalTo: press.leadingAnchor, constant: 10), line.trailingAnchor.constraint(equalTo: press.trailingAnchor, constant: -10),
+            ])
+            press.accessibilityLabel = ([pose.title, pose.text] + pose.how.map { "\($0.name) \($0.text)" }).joined(separator: ". ")
+            press.accessibilityHint = pose.on ? "누르면 화면에서 지웁니다" : "누르면 카메라 화면에 표시합니다"
+            press.addAction(UIAction { [weak self] _ in self?.onPose?(pose.key) }, for: .touchUpInside)
+            poseBox.addArrangedSubview(press)
         }
         guard poses.count > 3 else { return }
-        var look = UIButton.Configuration.filled()
-        look.baseBackgroundColor = UIColor(white: 0.17, alpha: 1)
-        look.background.cornerRadius = 12
+        var look = Self.plate
         var name = AttributedString("다른 포즈 보기")
         name.font = .systemFont(ofSize: 14, weight: .semibold)
         name.foregroundColor = .white
@@ -127,6 +146,27 @@ final class ExampleCard: UIView {
             showPoses()
         }, for: .touchUpInside)
         poseBox.addArrangedSubview(more)
+    }
+
+    /// 버튼 바탕
+    private static var plate: UIButton.Configuration {
+        var look = UIButton.Configuration.filled()
+        look.baseBackgroundColor = UIColor(white: 0.17, alpha: 1)
+        look.background.cornerRadius = 12
+        return look
+    }
+
+    /// "팔  한 손은 주머니에" 한 줄. 앞의 이름만 노란색
+    private func part(_ part: Brain.Pose.Part) -> UILabel {
+        let line = label("", 13, .regular, .white)
+        let text = NSMutableAttributedString(string: part.name + "  ", attributes: [.font: UIFont.systemFont(ofSize: 13, weight: .bold), .foregroundColor: UIColor.guideYellow])
+        text.append(NSAttributedString(string: part.text, attributes: [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor.white]))
+        let shape = NSMutableParagraphStyle()
+        shape.lineBreakStrategy = .hangulWordPriority
+        shape.headIndent = 30 // 둘째 줄은 이름 뒤에 맞춘다
+        text.addAttribute(.paragraphStyle, value: shape, range: NSRange(location: 0, length: text.length))
+        line.attributedText = text
+        return line
     }
 
     private func label(_ text: String, _ size: CGFloat, _ weight: UIFont.Weight, _ color: UIColor) -> UILabel {

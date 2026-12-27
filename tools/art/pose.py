@@ -1,4 +1,5 @@
-# 포즈 그림 (brain/guide/pose.js의 이름과 같다). 관절 각도로 사람을 그린다
+# 포즈 그림 (brain/guide/poses.js의 이름과 같다). 관절 각도로 사람을 그린다
+import json,os
 from math import sin,cos,radians,degrees,atan2,acos,hypot
 SKIN,PALE,DARK='#e9b893','#f0c8a4','#d9a27c'
 A={'top':'#ffd34d','low':'#27344d','hair':'#33221c','skin':SKIN}
@@ -106,6 +107,42 @@ def pictures(m):
     for x,y,r,w in ((58,404,(30,172),C),(146,388,(56,184),A),(232,410,(26,170),B)):
         hx,hy=hand(x,y,1.15,r); cheer+=man(x,y,**tri,R=r,w=w,front='R',smile=1.6); signs+=sign(hx,hy-4,w)
     O['cheer']=flat('#f3d9c9')+cheer+signs
+    # 화보 느낌의 자세 22가지. 관절 각도는 앱이 화면에 겹쳐 그리는 것과 같은 파일에서 읽는다
+    FIG=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../brain/guide/figures.json')))
+    def fig(k,x,y,**kw):
+        f={a:b for a,b in FIG[k].items() if a!='half'}; return man(x,y,**{**f,**kw})
+    room=lambda c='#efe6d6',f='#cdb392': person_bg(c,f,292)
+    def chair(x,y,c='#8a5a3c',back=1):  # (x, y)는 앉는 자리
+        o=limb([(x-26,y+16),(x-30,y+84)],c,7)+limb([(x+28,y+16),(x+32,y+84)],c,7)+f'<rect x="{x-34}" y="{y+8}" width="70" height="11" rx="5" fill="{c}"/>'
+        return (limb([(x-32,y+12),(x-40,y-70)],c,7)+f'<rect x="{x-50}" y="{y-76}" width="20" height="34" rx="6" fill="{c}"/>' if back else '')+o
+    desk=lambda x,y,w=130: path(f'M{x} {y}h{w}v11h{-w}z','#d0a273')+limb([(x+w/2,y+11),(x+w/2,y+110)],'#7a5136',9)+limb([(x+w/2-26,y+112),(x+w/2+26,y+112)],'#7a5136',7)
+    rail=lambda y: ''.join(limb([(x,y),(x,346)],'#5d6b70',4) for x in range(6,300,24))+limb([(-5,y),(305,y)],'#46545a',10)
+    brick='#c98f74'; lines=lambda x,w: ''.join(path(f'M{x} {y}h{w}v3h{-w}z','#0000001a') for y in range(30,400,34))
+    glass=lambda x,y,w,h: path(f'M{x-8} {y-8}h{w+16}v{h+16}h{-w-16}z','#fffdf6')+path(f'M{x} {y}h{w}v{h}h{-w}z','#bfe0ee')+path(f'M{x} {y+h*.7}q{w*.3} {-h*.2} {w*.6} 0t{w*.4} {-h*.05}v{h*.35}h{-w}z','#a9c9a6')+limb([(x+w/2,y),(x+w/2,y+h)],'#fffdf6',6)
+    st2=''.join(path(f'M{x} {y}h300v{400-y}h-300z',c) for x,y,c in ((150,198,'#ddd0bc'),(110,240,'#d0c1aa'),(64,284,'#c2b298'),(10,330,'#b3a287')))
+    couch=lambda x,y,c='#6f8f86',d='#577369': f'<rect x="{x-110}" y="{y-66}" width="220" height="80" rx="18" fill="{d}"/><rect x="{x-112}" y="{y+8}" width="224" height="52" rx="12" fill="{c}"/>'+limb([(x-90,y+60),(x-90,y+74)],'#5b4230',7)+limb([(x+90,y+60),(x+90,y+74)],'#5b4230',7)
+    O['chairside']=room()+shadow(160,80,314)+chair(130,226)+fig('chairside',130,226)
+    O['chairback']=room('#d3e2dc','#a7c2b4')+shadow(150,74,318)+man(150,226,**{**FIG['chairback'],'L':(-12,-4),'R':(12,4)},front='')+''.join(limb([(x,184),(x,250)],'#7a5136',7) for x in (126,150,174))+path('M114 178h72v14h-72z','#8a5a3c')+limb([(118,250),(112,316)],'#8a5a3c',7)+limb([(182,250),(188,316)],'#8a5a3c',7)+limb([(107,183),(162,178)],A['top'],14)+limb([(193,183),(138,186)],A['top'],14)+dot(166,178,7,SKIN)+dot(134,187,7,SKIN)
+    O['chairlean']=room('#f3d9c9','#dcb59d')+shadow(160,80,314)+chair(116,228)+fig('chairlean',116,228)
+    O['tableelbow']=flat('#efe6d6')+glass(168,40,110,130)+path('M0 292h300v108H0z','#cdb392')+shadow(160,90,320)+chair(108,234)+fig('tableelbow',108,234)+desk(150,212)+limb([(152,205),(166,206)],SKIN,9)+cup(238,197,.8)
+    O['tablewin']=flat('#d3e2dc')+glass(176,36,108,140)+path('M0 292h300v108H0z','#a7c2b4')+shadow(160,90,320)+chair(100,234)+fig('tablewin',100,234)+desk(140,212,150)+cup(248,197,.8)
+    O['sofaside']=room('#f3d9c9','#dcb59d')+couch(150,236)+shadow(170,100,314)+fig('sofaside',122,236)
+    O['sofafloor']=room()+couch(120,268)+shadow(170,100,356)+fig('sofafloor',128,330)
+    O['bededge']=flat('#e9e2ee')+glass(196,40,84,120)+path('M0 290h300v110H0z','#cbb79c')+f'<rect x="-20" y="236" width="170" height="54" rx="14" fill="#fffdf6"/><rect x="-20" y="270" width="166" height="44" rx="6" fill="#b9a7c9"/><rect x="-10" y="206" width="66" height="36" rx="14" fill="#fff"/>'+shadow(190,70,312)+fig('bededge',126,230)
+    O['benchback']=sky+path('M0 300q80-70 160-30t140-40v110H0z','#8fb0a0')+path('M20 176h260v12H20zM20 200h260v12H20z','#9a6a42')+path('M20 246h260v14H20z','#a97a50')+path('M40 176h10v140H40zM250 176h10v140h-10z','#5b4230')+shadow(150,120,318)+fig('benchback',176,238)
+    O['stepwide']=flat('#efe6d6')+st+fig('stepwide',120,252)
+    O['stepfoot']=flat('#d3e2dc')+st2+fig('stepfoot',92,210,s=.97)
+    O['wallfoot']=sand+path('M0 0h118v400H0z',brick)+lines(0,118)+shadow(150,46)+fig('wallfoot',142,214)
+    O['wallarm']=mint+path('M0 0h92v400H0z',brick)+lines(0,92)+shadow(152,44)+fig('wallarm',152,214,front='LR')
+    O['railback']=sky+path('M0 230q60-70 130-30t170-40v180H0z','#8fb0a0')+rail(178)+shadow(150,50)+fig('railback',150,214,front='LR')
+    O['railfront']=sky+path('M0 240l80-80 60 50 70-90 90 100v130H0z','#8aa6b8')+shadow(130,50)+fig('railfront',112,214)+rail(176)+limb([(196,170),(210,168)],SKIN,9)
+    O['groundside']=mint+shadow(160,104,352)+fig('groundside',124,328)
+    O['hugknee']=rose+shadow(150,84,352)+fig('hugknee',126,326)
+    O['windowlean']=flat('#efe6d6')+path('M190 0h110v400H190z','#e3d6c0')+glass(204,40,110,190)+path('M0 330h300v70H0z','#cdb392')+shadow(166,46)+fig('windowlean',166,214)
+    O['coat']=rose+shadow(150,48)+fig('coat',150,214)
+    O['neckhand']=sand+shadow(150,46)+fig('neckhand',150,214)
+    O['sleeve']=mint+shadow(150,46)+fig('sleeve',150,214,shut=True)
+    O['pause']=sky+shadow(150,60)+fig('pause',150,214)
     def up(k,z,dy):  # 배경은 두고 사람만 키워 올린다
         i=O[k].index('/>')+2; O[k]=O[k][:i]+f'<g transform="translate(150 {400-dy}) scale({z}) translate(-150 -400)">{O[k][i:]}</g>'
     for k,z,dy in (('lean',1.3,50),('hug',1.3,50),('tell',1.2,60),('heads',1,20),('link',1.12,95),('chat',1.12,95),('cheer',1.08,95)): up(k,z,dy)

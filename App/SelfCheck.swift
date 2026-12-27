@@ -319,8 +319,54 @@ enum SelfCheck {
         more?.sendActions(for: .touchUpInside)
         let second = words()
         log(second.contains(found.poses[3].title) && !second.contains(found.poses[0].title), "누르면 다음 포즈로 바뀜")
+        log(second.contains { $0.hasPrefix("팔  ") } && second.contains { $0.hasPrefix("시선  ") }, "포즈마다 몸, 팔, 다리, 시선 설명")
+        var picked = ""
+        let before = view.onPose
+        view.onPose = { picked = $0 }
+        all(card, UIButton.self).first { $0.accessibilityHint == "누르면 카메라 화면에 표시합니다" }?.sendActions(for: .touchUpInside)
+        view.onPose = before
+        log(picked == found.poses[3].key, "포즈를 누르면 화면에 표시: \(picked)")
         view.close()
+        seated(root, brain, body)
         view.isHidden = true
+    }
+
+    /// 빈 의자와 테이블이 보일 때 앉을 자리, 팔 자리, 겹쳐 그린 사람을 본다. 화면은 PIC-seat로 남긴다
+    private static func seated(_ root: UIView, _ brain: Brain, _ body: [[Double]]) {
+        let small = body.map { [0.24 + ($0[0] - 0.4) * 0.8, 0.12 + ($0[1] - 0.1) * 0.9, $0[2]] }
+        func watch(from start: Double, _ size: CGSize) -> Brain.Advice? {
+            var last: Brain.Advice?
+            for i in 0..<40 {
+                guard let next = brain.plan() else { return nil }
+                var look = Brain.Look()
+                look.now = start + Double(i) * 100
+                look.W = size.width
+                look.H = size.height
+                look.poseDone = next.pose
+                look.pose = next.pose ? small : nil
+                look.things = next.things ? [[0.46, 0.42, 0.2, 0.42, 0.8, 22], [0.68, 0.52, 0.3, 0.32, 0.8, 27]] : nil // 의자와 테이블
+                look.city = [180, 240]
+                look.land = [120, 160]
+                last = brain.step(look, city: next.city ? [UInt8](repeating: 120, count: 180 * 240 * 4) : nil,
+                                  land: next.land || next.light ? [UInt8](repeating: 120, count: 120 * 160 * 4) : nil) ?? last
+            }
+            return last
+        }
+        guard let drawing = all(root, GuideView.self).first else { return log(false, "안내 그림") }
+        let size = drawing.bounds.size
+        guard let hint = watch(from: 20000, size) else { return log(false, "앉을 자리") }
+        func names(_ a: Brain.Advice) -> [String] { a.draw.compactMap(\.t) }
+        log(names(hint).contains("앉기 좋은 곳"), "빈 의자가 보이면 앉기 좋은 곳: \(names(hint)) / \(hint.example.around)")
+        log(hint.example.poses.first?.why.contains("의자") == true, "의자에 앉는 포즈를 먼저: \(hint.example.poses.map(\.title))")
+        brain.pose("pose-tableelbow")
+        guard let shown = watch(from: 24000, size) else { return log(false, "고른 포즈") }
+        log(names(shown).contains("여기 앉기") && names(shown).contains("팔 여기") && shown.marked, "앉을 자리와 팔 자리: \(names(shown)) / \(shown.tip)")
+        let old = drawing.shapes
+        drawing.shapes = shown.draw
+        picture(root, "seat")
+        drawing.shapes = old
+        brain.wipe()
+        log(watch(from: 28000, size).map { !names($0).contains("여기 앉기") } == true, "표시 지우기를 누르면 사라짐")
     }
 
     /// 찍은 사진이 앱에 남고 사진 앱에도 바로 저장되는지 본다

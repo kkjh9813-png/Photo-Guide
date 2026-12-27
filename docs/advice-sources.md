@@ -110,7 +110,7 @@
 | 선반 한 칸 | 방 전체보다 한 곳에 집중하고 옆을 비우기 | [Havenly](https://havenly.com/blog/how-to-beautiful-home-photos-with-your-phone) |
 | 내 그림자, 손을 앞으로 | 해를 등지고 그림자 담기, 손을 화면에 넣기 | [Improve Photography](https://improvephotography.com/?p=33394), [Expert Photography](https://expertphotography.com/selfie-poses) |
 
-## 포즈 추천 42가지 (`brain/guide/pose.js`)
+## 포즈 추천 64가지 (`brain/guide/poses.js`)
 
 2026-12-27에 검색 결과의 **요약만** 확인했다(원문은 열어 보지 못했다). 문장과 사진은 가져오지 않았고 그림도 새로 그렸다. 표에 없는 포즈와 고르는 기준은 널리 알려진 촬영 상식과 앱에서 정한 값이다.
 
@@ -121,3 +121,15 @@
 | 걸어오기, 손잡고 걷기, 나란히 걸어오기 | 걷는 동작은 쉽고 자연스럽다 | [Expert Photography](https://expertphotography.com/relaxed-pose-photoshoot), [Expert Photography 안내](https://expertphotography.com/camera-shy-models/) |
 | 귓속말하기, 숙였다가 웃기 | 웃긴 말로 진짜 웃음을 끌어내기 | [Shotkit](https://shotkit.com/best-friend-photoshoots-poses/) |
 | 머리 맞대기, 어깨동무 | 가까이 붙을수록 친해 보인다 | [LoveToKnow](https://www.lovetoknow.com/life/relationships/friendship-poses-for-photos) |
+
+화보 느낌의 자세 22가지와 몸·팔·다리·시선 설명도 같은 날 검색 결과의 **요약만** 보고 정리했다. 잡지, 연예인, 영화의 사진은 모으거나 따라 그리지 않았다. 표에 없는 것은 널리 알려진 촬영 상식과 앱에서 정한 값이다.
+
+| 앱의 포즈나 규칙 | 참고한 원리 | 출처 |
+| --- | --- | --- |
+| 의자 앞쪽 끝에 앉기, 등받이에 팔 걸치기 | 끝에 앉아 허벅지의 무게를 덜고, 등받이나 팔걸이로 팔 받치기 | [SLR Lounge](https://www.slrlounge.com/how-to-fix-sitting-posing-mistakes/) |
+| 손에 힘 빼기, 볼에 손끝만 | 손이 몸을 누르지 않게 두기 | [Adobe](https://www.adobe.com/creativecloud/photography/discover/sitting-poses-and-hand-poses) |
+| 한쪽 무릎에 힘 빼기, 몸무게는 한쪽 다리에 | 체중을 한 발에 싣기 | [PetaPixel](https://petapixel.com/how-to-pose-for-pictures/), [Shotkit](https://shotkit.com/portrait-poses/) |
+| 팔꿈치를 몸에서 떼기, 벽에 한 발 대기 | 팔과 몸 사이 띄우기, 벽에 기대기 | [SLR Lounge](https://www.slrlounge.com/photo-poses-for-men/), [Backstage](https://www.backstage.com/magazine/article/model-poses-75460/) |
+| 계단에 앉기 | 계단의 가로선과 사람의 대비 | [Adorama](https://www.adorama.com/alc/sitting-poses) |
+| 실제로 보이는 물건 하나를 바라보기 | 먼 곳 대신 볼 물건을 정해 주기 | [Digital Photography School](https://digital-photography-school.com/10-ways-to-direct-a-portrait-shoot-like-a-pro) |
+| 빛이 오는 쪽으로 돌기 | 창 쪽으로 얼굴 돌리기 | [Canon](https://www.usa.canon.com/learning/training-articles/training-articles-list/posing-tips-for-successful-portraits) |

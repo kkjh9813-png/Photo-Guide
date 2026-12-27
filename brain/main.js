@@ -14,7 +14,8 @@ import { forgetAuto, announce } from './guide/auto.js';
 import { exampleFor } from './guide/examples.js';
 import { coach, rotate } from './guide/coach.js';
 import { explain, remember } from './guide/ideas.js';
-import { meet, count, here, poses } from './guide/pose.js';
+import { meet, count, here, person, poses, scenery } from './guide/pose.js';
+import * as posing from './guide/posing.js';
 import { see, carry, forget as forgetMade } from './guide/compose.js';
 import { PROPS, shade } from './guide/snap.js';
 let shown = null, // 지금 보이는 안내
@@ -103,24 +104,36 @@ function withCoach(a, got, q) {
   return advice ? { ...a, tip: advice.tip, zoom: a.zoom || advice.zoom || null } : { ...a, tip: basic };
 }
 // 사람이 보이면 포즈도 권한다
-const withPoses = (e) => ({ ...e, poses: S.guide ? poses(e.key, S.now) : [] });
+const withPoses = (e) => ({ ...e, poses: S.guide ? poses(e.key, S.now) : [], around: S.guide ? scenery(S.now) : '' });
 // 갈 수 없는 배율은 권하지 않는다
 const reach = (z) => z && (Math.min(z, S.high) > S.zoom + 0.05 || z < S.zoom) && Math.min(z, S.high);
-const answer = (p, d) =>
-  JSON.stringify({
-    draw: S.guide ? [...overlay(d), ...(S.zooming ? [] : arrow(p?.act))] : S.grid ? plainGrid() : [],
+// 포즈를 골라 두었으면 구도 상자와 화살표 자리에 그 포즈를 그리고, 둘째 줄로 자세를 알려 준다
+function answer(p, d) {
+  const live = S.guide && S.view === 'live',
+    who = live ? person(S.now) : null,
+    pose = live && S.settled ? posing.posingDraw(who?.l, S.now) : null,
+    tip = pose && posing.posingTip(who?.l, S.now);
+  return JSON.stringify({
+    draw: pose
+      ? [...overlay(null), ...pose]
+      : S.guide
+        ? [...overlay(d), ...(S.zooming ? [] : arrow(p?.act)), ...(live && S.settled ? posing.seatHint(who, S.now) : [])]
+        : S.grid
+          ? plainGrid()
+          : [],
     text: S.guide ? p?.text || '' : '',
-    tip: S.guide ? p?.tip || '' : '',
+    tip: tip || (S.guide ? p?.tip || '' : ''),
     ok: !!(S.guide && p?.ok),
     zoom: (S.guide && !S.zooming && reach(p?.zoom)) || 0,
     modes: modes(),
     scene: S.scene,
     picked: S.picked || '',
     settled: S.settled,
-    marked: S.marks.length + S.taps.length > 0,
+    marked: S.marks.length + S.taps.length > 0 || !!pose,
     light: (S.guide && S.view === 'live' && light?.text) || '',
     example: withPoses(explain(exampleFor(S, d))),
   });
+}
 
 // 직접 고른 장면과 구도로 되돌린다
 function restore() {
@@ -175,10 +188,11 @@ globalThis.brain = {
     }
     const bright = ++turn % 3 === 0; // 빛은 세 번에 한 번만 본다
     const more = nextProbe(),
-      now = S.scene === 'now';
+      now = S.scene === 'now',
+      someone = here(S.now) && S.scene !== 'selfie'; // 사람이 보이면 앉을 자리와 테이블도 자주 찾는다
     asked = {
       pose: withPeople(S.scene) || more === 'pose' || (now && turn % 4 === 1) || (!!S.picked && turn % 6 === 5), // 직접 고른 장면에서도 포즈를 권하려고 가끔 사람을 찾는다
-      things: S.scene === 'cafe' || more === 'things' || turn % 12 === 7 || (S.mode === 'flow' && bright) || (now && turn % 4 === 2),
+      things: S.scene === 'cafe' || more === 'things' || turn % 12 === 7 || (S.mode === 'flow' && bright) || ((now || someone) && turn % 4 === 2),
       city: ['now', 'city', 'room', 'view'].includes(S.scene) || more === 'out',
       land: ['cafe', 'land', 'free', 'mix', 'wild', 'urban'].includes(S.scene) || more === 'out',
       light: bright,
@@ -191,7 +205,8 @@ globalThis.brain = {
     // 사람 장면이 아니어도 사람이 보이면 몇 명인지 가끔 센다
     asked.count = !withPeople(S.scene) && !asked.pose && turn % 12 === 10 && here(S.now);
     asked.face = asked.face || asked.count;
-    return JSON.stringify({ ...asked, city: asked.city || asked.scan });
+    asked.spot = posing.follows();
+    return JSON.stringify({ ...asked, city: asked.city || asked.scan || asked.spot });
   },
   // 살펴본 결과로 안내 만들기. city, land는 RGBA 화소
   step(text, city, land) {
@@ -214,12 +229,15 @@ globalThis.brain = {
       const f = read(city, q.city[0], q.city[1], true);
       if (asked.city) got.city = f;
       if (asked.scan) see(f);
+      if (asked.spot) posing.track(f);
     }
+    if (got.things && S.view === 'live') posing.furniture(got.things, now);
     if (got.things)
       S.props = got.things.filter((d) => PROPS[d.key] && d.score >= 0.35).sort((a, b) => b.w * b.h - a.w * a.h);
     if (land && S.mode === 'sil') S.shade = S.body && shade(land, q.land[0], q.land[1], S.body);
     if (land && asked.light && S.view === 'live')
       watchLight(S.mode === 'sil' ? null : liveNote(measureLight(land, q.land[0], q.land[1], q.faces || []), q.iso || 0, q.shutter || 0));
+    if (land && asked.light && S.view === 'live') posing.glow(land, q.land[0], q.land[1], person(now)?.m);
     if (land && asked.land) got.land = read(land, q.land[0], q.land[1], false);
     if (q.place) {
       note.place(q.place);
@@ -259,7 +277,12 @@ globalThis.brain = {
       photoNotes(measureLight(small, q.small[0], q.small[1], faces), sharpness(sharp, q.sharp[0], q.sharp[1]), faces),
     );
   },
+  // 카드에서 포즈를 골랐을 때. 이름은 'pose-walk'처럼 온다. 다시 고르면 끈다
+  pose(key) {
+    posing.hold(key.replace('pose-', ''));
+  },
   tap(x, y) {
+    if (S.guide && S.view === 'live' && posing.point(x, y)) return; // 포즈를 고른 뒤에 누르면 앉을 자리다
     if (!S.guide || S.scene === 'person' || (withPeople(S.scene) && S.body)) return;
     const i = S.marks.findIndex((k) => Math.hypot(k.x - x, k.y - y) < 0.07);
     const known = S.scene === 'cafe' && S.items.some((o) => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h);
@@ -276,6 +299,7 @@ globalThis.brain = {
     shown = null;
   },
   wipe() {
+    posing.drop();
     S.marks = [];
     S.taps = [];
     S.st = {};
@@ -296,13 +320,16 @@ globalThis.brain = {
       m.y = 0.5 + (m.y - 0.5) * k;
       m.t = null;
     }
+    posing.zoomed(k);
     S.st = {};
     shown = null;
     forgetMotion();
   },
   turned() {
+    const keep = posing.carryPose();
     forgetMade();
     resetGuide(true);
+    keep();
   },
 };
 brain.begin('live', '');

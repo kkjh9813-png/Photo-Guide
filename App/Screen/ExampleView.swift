@@ -4,6 +4,7 @@ import UIKit
 /// 누르면 설명 카드(ExampleCard)가 열리고, 카드에서 제안을 고르면 onPick으로 알린다
 final class ExampleView: UIView {
     var onPick: ((_ scene: String, _ mode: String) -> Void)?
+    var onPose: ((_ key: String) -> Void)?
     private let small = UIControl()
     private let picture = UIImageView()
     private let title = UILabel()
@@ -36,6 +37,10 @@ final class ExampleView: UIView {
         for item in [small, card] as [UIView] { addSubview(item) }
         small.addAction(UIAction { [weak self] _ in self?.show(true) }, for: .touchUpInside)
         card.onClose = { [weak self] in self?.show(false) }
+        card.onPose = { [weak self] key in
+            self?.show(false)
+            self?.onPose?(key)
+        }
         card.onPick = { [weak self] scene, mode in
             self?.show(false)
             self?.onPick?(scene, mode)

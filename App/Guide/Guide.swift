@@ -64,6 +64,7 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     func setOn(_ on: Bool) { queue.async { self.look.guide = on } }
     func setGrid(_ on: Bool) { queue.async { self.look.grid = on } }
     func tap(_ p: CGPoint) { act { $0.tap(Double(p.x), Double(p.y)) } }
+    func pose(_ key: String) { act { $0.pose(key) } }
     func wipe() { act { $0.wipe() } }
     func mode(_ key: String) { act { $0.mode(key) } }
 

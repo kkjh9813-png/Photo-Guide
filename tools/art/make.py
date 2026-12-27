@@ -110,7 +110,7 @@ from selfie import pictures as selfies  # 셀카 16장
 A.update(selfies(globals()))
 from extra import pictures as extras  # 더 다양한 구도 71장
 A.update(extras(globals()))
-from pose import pictures as poses  # 포즈 42장 (격자 없음)
+from pose import pictures as poses  # 포즈 64장 (격자 없음)
 A.update(poses(globals()))
 if len(sys.argv)>1: A={k:v for k,v in A.items() if k.startswith(sys.argv[1])}  # 앞글자가 같은 것만 다시 그린다
 

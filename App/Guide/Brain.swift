@@ -24,10 +24,15 @@ final class Brain {
         let need: String, tips: [String] // 필요한 것과 찍는 법
         let ideas: [Idea] // 바꿔 볼 구도
         let poses: [Pose] // 사람이 보일 때 권하는 포즈. 없으면 비어 있다 (brain/guide/pose.js)
+        let around: String // 포즈를 고를 때 참고한, 지금 화면에서 본 것
         let made: [Idea] // 지금 화면에서 찾은 선, 빈 곳, 대칭으로 만든 구도 (brain/guide/compose.js)
     }
     struct Pose: Decodable, Equatable {
+        struct Part: Decodable, Equatable { let name: String, text: String } // 몸, 팔, 다리, 시선
         let key: String, title: String, text: String
+        let why: String // 화면에서 무엇을 보고 권하는지. 없으면 빈 글자
+        let how: [Part]
+        let on: Bool // 카메라 화면에 표시하고 있는 포즈인지
     }
     struct Idea: Decodable, Equatable { // brain/guide/ideas.js
         let key: String, scene: String, mode: String, title: String, when: String, seen: Bool
@@ -85,6 +90,8 @@ final class Brain {
 
     func begin(view: String, scene: String) { _ = brain.invokeMethod("begin", withArguments: [view, scene]) }
     func tap(_ x: Double, _ y: Double) { _ = brain.invokeMethod("tap", withArguments: [x, y]) }
+    /// 카드에서 고른 포즈를 카메라 화면에 보인다. 다시 고르면 끈다
+    func pose(_ key: String) { _ = brain.invokeMethod("pose", withArguments: [key]) }
     func wipe() { _ = brain.invokeMethod("wipe", withArguments: []) }
     func mode(_ key: String) { _ = brain.invokeMethod("mode", withArguments: [key]) }
     func menu() -> [Scene] { read(brain.invokeMethod("menu", withArguments: [])) ?? [] }

@@ -1,5 +1,6 @@
 // 인물: 몸의 관절 좌표(0~1)로 크기와 위치를 맞춘다
-import { move, phone, step, done, betterZoom } from './common.js';
+import { move, phone, step, done, betterZoom, byZoom, sizing, before, slackOf } from './common.js';
+import { S } from '../state.js';
 import { SNAP } from './snap.js';
 import { names } from './stories.js';
 export const modes = {
@@ -54,9 +55,9 @@ export const autoList = (m) => [
 // st: 직전 상태(흔들림 방지용) {side, ok}
 export function advise(m, mode, zoom, st) {
   const M = PEOPLE[mode],
-    slack = st.ok ? 0.035 : 0;
+    slack = slackOf(st);
   let anchor, target;
-  if (mode === 'thirds' || mode === 'bg') {
+  if ((mode === 'thirds' || mode === 'bg') && !(S.lock && st.side)) {
     if (Math.abs(m.turn) > 0.3) st.side = m.turn > 0 ? 1 / 3 : 2 / 3;
     else if (!st.side || Math.abs(m.cx - st.side) > 0.24) st.side = m.cx < 0.5 ? 1 / 3 : 2 / 3;
   }
@@ -81,18 +82,22 @@ export function advise(m, mode, zoom, st) {
     want = (lo + hi) / 2;
   const sized = (dir, text, known = true) => {
     out.zoom = betterZoom(zoom, dir, known ? m.h / want : 1.5);
+    if (S.stage === 'lens') return byZoom(out, zoom);
     return step(out, dir < 0 ? 'back' : 'near', text, known && m.h / want);
   };
-  if (mode === 'full' && !m.full) return sized(-1, '발끝까지 나오게 뒤로 물러나세요', false);
-  if (mode === 'bg' && !m.full) return sized(-1, '배경이 넓게 보이게 뒤로 물러나세요', false);
-  if (m.h > hi + slack) return sized(-1, '한 걸음 뒤로 물러나세요');
+  const cut = (mode === 'full' || mode === 'bg') && !m.full;
+  out.r = cut ? 1.5 : m.h > hi ? m.h / hi : m.h < lo ? m.h / lo : 1;
+  if (sizing() && mode === 'full' && !m.full) return sized(-1, '발끝까지 나오게 뒤로 물러나세요', false);
+  if (sizing() && mode === 'bg' && !m.full) return sized(-1, '배경이 넓게 보이게 뒤로 물러나세요', false);
+  if (sizing() && m.h > hi + slack) return sized(-1, '한 걸음 뒤로 물러나세요');
   // 머리가 잘렸거나 작은 사람이 가장자리에 있으면 거리보다 위치를 먼저 맞춘다
-  if (m.top < 0.01 && mode !== 'thirds') {
+  if (!before() && m.top < 0.01 && mode !== 'thirds') {
     phone(out, 0, 0.12 - m.top);
     return out;
   }
-  if (m.h < lo - slack && move(out, 0.5 - m.cx, 0.5 - (m.top + m.bottom) / 2, 0.14, 0.14)) return out;
-  if (m.h < lo - slack) return sized(1, '한 걸음 다가가세요');
+  if (!S.stage && m.h < lo - slack && move(out, 0.5 - m.cx, 0.5 - (m.top + m.bottom) / 2, 0.14, 0.14)) return out;
+  if (sizing() && m.h < lo - slack) return sized(1, '한 걸음 다가가세요');
+  if (before()) return done(out);
   const dx = target.x - anchor.x,
     dy = target.y - anchor.y,
     tx = 0.055 + slack,

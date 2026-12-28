@@ -5,10 +5,10 @@ import { SCENES, TITLES } from './guide/index.js';
 import { read } from './detect/lines.js';
 import { readThings } from './detect/things.js';
 import { toLandmarks, fromFace } from './detect/body.js';
-import { note, forget, nextProbe, choose, guess } from './detect/scene.js';
+import { note, forget, nextProbe, choose, guess, swapped } from './detect/scene.js';
 import { offer, tell } from './detect/star.js';
 import { look, forgetMotion } from './detect/look.js';
-import { overlay, plainGrid, arrow } from './draw.js';
+import { overlay, plainGrid, arrow, waitRing } from './draw.js';
 import { measureLight, sharpness, liveNote, photoNotes } from './guide/light.js';
 import { forgetAuto, announce } from './guide/auto.js';
 import { exampleFor } from './guide/examples.js';
@@ -17,6 +17,7 @@ import { explain, remember } from './guide/ideas.js';
 import { meet, count, here, person, poses, scenery } from './guide/pose.js';
 import * as posing from './guide/posing.js';
 import { see, carry, forget as forgetMade } from './guide/compose.js';
+import * as steady from './guide/steady.js';
 import { PROPS, shade } from './guide/snap.js';
 let shown = null, // 지금 보이는 안내
   cand = '',
@@ -31,6 +32,8 @@ let shown = null, // 지금 보이는 안내
   advice = null, // 지금 보이는 사진가 조언
   nextAdvice = null,
   adviceCount = 0,
+  calm = false, // 3초 살펴보고 순서대로 안내하는 중. 앱의 카메라 화면에서 쓴다
+  kept = null, // 다시 살펴보는 동안 왼쪽 위에 그대로 둘 예시
   faces = [];
 onReset(() => {
   advice = nextAdvice = null;
@@ -45,7 +48,7 @@ const modes = () =>
     key,
     on: key === S.mode,
     name:
-      key === 'auto' && S.mode === 'auto' && S.autoMode
+      key === 'auto' && S.mode === 'auto' && S.autoMode && (!calm || S.lock)
         ? `자동(${SCENES[S.scene].modes[S.autoMode].name})`
         : m.name,
   }));
@@ -109,6 +112,10 @@ const withPoses = (e) => ({ ...e, poses: S.guide ? poses(e.key, S.now) : [], aro
 const reach = (z) => z && (Math.min(z, S.high) > S.zoom + 0.05 || z < S.zoom) && Math.min(z, S.high);
 // 포즈를 골라 두었으면 구도 상자와 화살표 자리에 그 포즈를 그리고, 둘째 줄로 자세를 알려 준다
 function answer(p, d) {
+  if (calm && S.lock) {
+    const e = exampleFor(S, d);
+    kept = { ...e, title: S.lock.title, text: S.lock.text };
+  }
   const live = S.guide && S.view === 'live',
     who = live ? person(S.now) : null,
     pose = live && S.settled ? posing.posingDraw(who?.l, S.now) : null,
@@ -117,7 +124,7 @@ function answer(p, d) {
     draw: pose
       ? [...overlay(null), ...pose]
       : S.guide
-        ? [...overlay(d), ...(S.zooming ? [] : arrow(p?.act)), ...(live && S.settled ? posing.seatHint(who, S.now) : [])]
+        ? [...overlay(d), ...(p?.wait ? waitRing(p.wait) : []), ...(S.zooming ? [] : arrow(p?.act)), ...(live && S.settled ? posing.seatHint(who, S.now) : [])]
         : S.grid
           ? plainGrid()
           : [],
@@ -128,10 +135,10 @@ function answer(p, d) {
     modes: modes(),
     scene: S.scene,
     picked: S.picked || '',
-    settled: S.settled,
+    settled: calm ? !!kept : S.settled,
     marked: S.marks.length + S.taps.length > 0 || !!pose,
-    light: (S.guide && S.view === 'live' && light?.text) || '',
-    example: withPoses(explain(exampleFor(S, d))),
+    light: (S.guide && S.view === 'live' && (!calm || p?.ok) && light?.text) || '',
+    example: withPoses(explain((calm && kept) || exampleFor(S, d))),
   });
 }
 
@@ -140,6 +147,47 @@ function restore() {
   S.scene = S.picked;
   S.mode = S.pickedMode;
   S.settled = true;
+}
+
+// 다른 곳을 비추면 장면부터 다시 살펴본다. 고른 포즈는 남긴다
+function anew() {
+  const keep = posing.carryPose();
+  forget();
+  forgetAuto();
+  forgetMade();
+  resetGuide(true);
+  if (S.picked) restore();
+  keep();
+  steady.again(S.mode === 'auto' ? steady.HOLD_MS : steady.SHORT_MS);
+}
+// 직접 고르거나 화면을 눌렀을 때는 짧게 보고 정한다
+const soon = (quick = true) => steady.again(quick ? steady.SHORT_MS : steady.HOLD_MS);
+// 카메라 화면의 안내 한 번: 정하기 전에는 살펴보고, 정한 뒤에는 순서대로 알려 준다
+function calmly(a, got, now) {
+  if (!S.lock) {
+    const before = S.scene;
+    choose(now);
+    if (S.scene !== before) {
+      steady.newScene(now);
+      a = null; // 다음 번에 새 장면으로 본다
+    }
+    const wait = steady.waiting(a, now);
+    S.st.ok = false;
+    if (wait) return answer(wait, null);
+  } else if (swapped(now)) {
+    anew();
+    return answer(steady.waiting(null, now), null);
+  }
+  const x = { scene: S.scene, items: [...S.items].sort((p, r) => r.w * r.h - p.w * p.h), body: got.body, faces, zoom: S.zoom, down: S.down },
+    p = steady.follow(a, x, now);
+  if (!p) {
+    anew();
+    return answer(steady.waiting(null, now), null);
+  }
+  S.st.ok = p.ok;
+  if (a) S.last = a;
+  const d = a || S.last;
+  return answer(p, d && { ...d, ok: p.ok, act: p.act });
 }
 
 globalThis.brain = {
@@ -152,6 +200,9 @@ globalThis.brain = {
     S.mode = 'auto';
     fixed = SCENES[scene] ? scene : null;
     fresh = true;
+    calm = false;
+    kept = null;
+    soon(false);
     light = hint = null;
     hintCount = 0;
     forget();
@@ -179,6 +230,7 @@ globalThis.brain = {
     resetGuide(true);
     if (S.picked) restore();
     if (keep) keep();
+    soon(S.mode !== 'auto');
   },
   // 이번에 무엇을 살펴볼지
   plan() {
@@ -218,7 +270,14 @@ globalThis.brain = {
     S.down = q.down ?? null;
     S.roll = q.roll ?? null;
     S.now = now;
-    if (!S.guide) return answer(null, null);
+    calm = !!q.steady && S.view === 'live';
+    if (!S.guide) {
+      soon(S.mode !== 'auto');
+      return answer(null, null);
+    }
+    if (calm && steady.sense(q, now)) anew();
+    S.aiming = calm && !S.lock;
+    if (calm) steady.keep();
     const got = {};
     if (q.poseDone) note.pose((got.body = toLandmarks(q.pose || fromFace(q.faces), S.ar)));
     if (asked.count) count(q.faces || [], now);
@@ -259,6 +318,7 @@ globalThis.brain = {
       S.shade = shade(land, q.land[0], q.land[1], S.body);
       a = look(got, now);
     }
+    if (calm) return calmly(a, got, now);
     if (a) a = announce(tell(withCoach(a, got, q), now), SCENES[S.scene].modes[S.hold]?.name, now);
     if (S.view === 'live') {
       const before = S.scene;
@@ -294,6 +354,7 @@ globalThis.brain = {
       S.taps = [{ x, y }];
     }
     S.tapAt = S.now;
+    soon();
     S.autoMode = S.scene === 'now' ? null : S.autoMode;
     S.st = {};
     shown = null;
@@ -304,6 +365,7 @@ globalThis.brain = {
     S.taps = [];
     S.st = {};
     shown = null;
+    soon(S.mode !== 'auto');
   },
   mode(key) {
     if (!SCENES[S.scene].modes[key]) return;
@@ -311,6 +373,7 @@ globalThis.brain = {
     if (S.picked && S.view === 'live') S.pickedMode = key; // 앨범에서 바꾼 것은 카메라에 남기지 않는다
     forgetAuto();
     resetGuide();
+    soon(key !== 'auto');
   },
   // 줌이 k배 바뀌었을 때 표시한 곳도 같이 옮긴다
   zoomed(k) {
@@ -330,6 +393,7 @@ globalThis.brain = {
     forgetMade();
     resetGuide(true);
     keep();
+    soon(S.mode !== 'auto');
   },
 };
 brain.begin('live', '');

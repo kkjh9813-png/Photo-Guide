@@ -1,5 +1,6 @@
 // 카페: 전체 크기 → 전체 위치(폰을 움직임) → 물건 하나씩
-import { near, move, step, done, betterZoom, ask, needTele, needTop } from './common.js';
+import { S } from '../state.js';
+import { near, move, step, done, betterZoom, byZoom, ask, needTele, needTop, sizing, lensing, before, loose, wide } from './common.js';
 import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
@@ -85,9 +86,9 @@ export const autoList = (n) =>
   n < 1 ? ['auto'] : n === 1 ? ['center', 'close', 'crop', 'thirds', 'glow', 'side', 'shadow', 'outside', 'stacked', 'bite'] : n === 2 ? ['diag', 'close', 'top', 'crop', 'thirds', 'page'] : ['tri', 'top', 'close', 'crop', 'row'];
 const GROUP = { center: 0.52, close: 0.5, top: 0.5, side: 0.55 }; // 물건 전체를 가운데로. 숫자는 세로 자리
 export function advise(items, mode, zoom, st, x) {
-  const s = st.ok ? 1.6 : 1,
+  const s = wide(st),
     o = { ok: false, tip: '', boxes: [], pairs: [], lines: [], zoom: null },
-    I = items.slice(0, mode === 'close' ? 1 : 3), // 확대는 가장 크게 보이는 하나만
+    I = items.slice(0, mode === 'close' ? 1 : S.lock ? Math.min(3, S.lock.n) : 3), // 확대는 가장 크게 보이는 하나만
     n = I.length;
   if (!n)
     return {
@@ -112,6 +113,7 @@ export function advise(items, mode, zoom, st, x) {
   const size = (dir, text) => {
     const want = (lo + hi) / 2;
     o.zoom = betterZoom(zoom, dir, span / want);
+    if (S.stage === 'lens') return byZoom(o, zoom);
     return step(o, dir < 0 ? 'back' : 'near', text, span / want);
   };
   const sets = {
@@ -149,14 +151,16 @@ export function advise(items, mode, zoom, st, x) {
     const g = { x: (L + R) / 2, y: (T + B) / 2 };
     o.pairs = [{ a: g, t: { x: 0.5, y: GROUP[kind] } }];
   } else if (kind === 'thirds') {
-    if (!st.spot || Math.hypot(C[0].x - st.spot.x, C[0].y - st.spot.y) > 0.3)
+    if (!st.spot || (!S.lock && Math.hypot(C[0].x - st.spot.x, C[0].y - st.spot.y) > 0.3))
       st.spot = { x: near(C[0].x), y: near(C[0].y) };
     o.pairs = [{ a: C[0], t: st.spot, i: 0 }];
   } else {
     let best = null;
+    const fixed = S.lock;
     const keep = st.plan && st.plan.kind === kind && st.plan.n === n ? st.plan : null;
     sets[kind].forEach((S, k) =>
       perms(S.length).forEach((p, j) => {
+        if (fixed && keep && (keep.k !== k || keep.j !== j)) return; // 정한 자리는 바꾸지 않는다
         const e = p.map((q, i) => [S[q][0] - C[i].x, S[q][1] - C[i].y]),
           mx = e.reduce((v, d) => v + d[0], 0) / e.length,
           my = e.reduce((v, d) => v + d[1], 0) / e.length;
@@ -182,19 +186,21 @@ export function advise(items, mode, zoom, st, x) {
   if (kind === 'center' && !I.some((i) => i.key === 'cup'))
     o.tip = '배경의 휴지나 영수증은 치우고 찍어보세요';
   if (mode === 'tri' && n < 3) o.tip = '하나 더 놓으면 삼각형 구도가 돼요';
-  if (kind === 'top' && needTop(x, st)) return ask(o, '폰을 바로 위로 올려 수평으로 눕히세요');
-  if (kind === 'side' && x?.down != null && x.down > (st.ok ? 24 : 20)) return ask(o, '폰을 테이블 높이로 낮춰 옆에서 찍어보세요');
-  if (kind === 'close' && tapOnly && needTele(x, st)) return ask(o, '2배로 확대해 크게 담아보세요', 2);
-  if (!tapOnly) {
+  if (kind === 'top' && lensing() && needTop(x, st)) return ask(o, '폰을 바로 위로 올려 수평으로 눕히세요');
+  if (kind === 'side' && lensing() && x?.down != null && x.down > (loose(st) ? 26 : 20)) return ask(o, '폰을 테이블 높이로 낮춰 옆에서 찍어보세요');
+  if (kind === 'close' && tapOnly && lensing() && needTele(x, st)) return ask(o, '2배로 확대해 크게 담아보세요', 2);
+  if (!tapOnly) o.r = span > hi ? span / hi : span < lo ? span / lo : 1;
+  if (!tapOnly && sizing()) {
     if (span > hi + 0.05 * (s - 1) * 2) return size(-1, '조금 뒤로 물러나세요');
     if (span < lo - 0.05 * (s - 1)) {
-      if (move(o, 0.5 - (L + R) / 2, 0.5 - (T + B) / 2, 0.12, 0.12)) {
+      if (!S.stage && move(o, 0.5 - (L + R) / 2, 0.5 - (T + B) / 2, 0.12, 0.12)) {
         o.pairs = [{ a: { x: (L + R) / 2, y: (T + B) / 2 }, t: { x: 0.5, y: 0.5 } }];
         return o;
       }
       return size(1, kind === 'close' && zoom < 1.8 ? '2배로 확대하거나 더 가까이 가세요' : '조금 더 가까이 가세요');
     }
   }
+  if (before()) return done(o);
   const P = o.pairs,
     mx = P.reduce((v, p) => v + p.t.x - p.a.x, 0) / P.length,
     my = P.reduce((v, p) => v + p.t.y - p.a.y, 0) / P.length;

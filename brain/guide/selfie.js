@@ -2,7 +2,7 @@
 // 규칙 쓰는 법은 stories.js와 같다. 크기는 코에서 어깨까지(by: 'head') · turned 얼굴을 옆으로 돌려야 하는 구도 · many 함께 찍는 사람 수
 import { S } from '../state.js';
 import { advise as snap } from './snap.js';
-import { step, move, done } from './common.js';
+import { step, move, done, sizing, before, wide } from './common.js';
 const head = { by: 'head', at: 'eye' },
   ARM = [0.2, 0.4]; // 팔을 뻗었을 때의 얼굴 크기
 export const SELFIE = {
@@ -68,10 +68,10 @@ const WORDS = [['한 걸음 뒤로 물러나세요', '팔을 조금 더 뻗으�
 export function advise(m, key, st, faces) {
   const M = SELFIE[key];
   if (M.many) return together(M, st, faces);
-  const o = snap(m, M, 1, st, S, M.tips[0]);
+  const o = snap(m, M, null, st, S, M.tips[0]);
   o.zoom = null;
   for (const [a, b] of WORDS) if (o.text === a) o.text = b;
-  if (o.ok && M.turned && Math.abs(m.turn) < 0.15) return { ...o, ok: false, text: key === 'gaze' ? '렌즈 말고 옆쪽 먼 곳을 바라보세요' : '얼굴을 옆으로 조금 돌려보세요' };
+  if (!before() && o.ok && M.turned && Math.abs(m.turn) < 0.15) return { ...o, ok: false, text: key === 'gaze' ? '렌즈 말고 옆쪽 먼 곳을 바라보세요' : '얼굴을 옆으로 조금 돌려보세요' };
   return o;
 }
 // 두 사람 이상: 모두의 얼굴을 감싸는 네모를 가운데로
@@ -84,11 +84,12 @@ function together(M, st, faces) {
     },
     was = st.all,
     b = (st.all = was && S.view === 'live' ? Object.fromEntries(Object.keys(now).map((k) => [k, was[k] + (now[k] - was[k]) * 0.4])) : now),
-    s = st.ok ? 1.5 : 1,
+    s = S.lock ? wide(st) : st.ok ? 1.5 : 1,
     a = { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 },
     t = { x: M.x, y: M.y };
   o.boxes = [b];
   o.pairs = [{ a, t }];
-  if (b.right - b.left > 0.94 + (s - 1) * 0.06) return step(o, 'back', '팔을 더 뻗어 모두 들어오게 하세요', (b.right - b.left) / 0.8);
+  if (S.stage !== 'lens' && sizing() && b.right - b.left > 0.94 + (s - 1) * 0.06) return step(o, 'back', '팔을 더 뻗어 모두 들어오게 하세요', (b.right - b.left) / 0.8);
+  if (before()) return done(o);
   return move(o, t.x - a.x, t.y - a.y, 0.06 * s, 0.09 * s) ? o : done(o);
 }

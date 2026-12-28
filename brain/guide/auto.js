@@ -8,13 +8,16 @@ import { needs, visible } from './ideas.js';
 const TELL_MS = 6000, // 고른 구도 이름을 보여 주는 시간
   WAIT_MS = 2500, // 더 어울리는 구도가 이만큼 이어져야 바꾼다
   MARGIN = 0.15; // 점수 차이가 이보다 작으면 그대로 둔다
-let best = null,
+let tally = {}, // 살펴보는 동안 모은 점수
+  best = null,
   since = 0,
   toldAt = 0;
 export function forgetAuto() {
   best = S.hold = null;
   toldAt = 0;
+  tally = {};
 }
+export const forgetTally = () => (tally = {});
 // 화면을 눌러 줘야 시작하는 구도
 const TAP = new Set(['room-corner', 'room-window', 'room-door', 'room-detail', 'room-thirds']);
 // 폰 각도나 줌이 이미 그 구도에 가까운지. [맞는지, 얼마나 맞는지 모를 때]
@@ -53,10 +56,14 @@ export function rate(key, m) {
 // list의 첫 번째는 그 장면의 기본 구도다. usual이면 기본을 조금 유리하게 본다
 export function nextAuto(list, m, usual = true) {
   if (S.view === 'still') return list[0];
-  const marks = list.map((k, i) => ({ k, v: rate(k, m) - i * 0.01 + (usual && !i ? 0.15 : 0) })).sort((a, b) => b.v - a.v),
+  if (S.lock) return (S.hold = S.lock.use || list[0]);
+  const all = list.map((k, i) => ({ k, v: rate(k, m) - i * 0.01 + (usual && !i ? 0.15 : 0) }));
+  // 3초 살펴보는 동안에는 점수를 모아 가장 꾸준히 높은 것을 고른다
+  if (S.aiming) for (const c of all) c.v = tally[c.k] = (tally[c.k] || 0) + c.v;
+  const marks = all.sort((a, b) => b.v - a.v),
     top = marks[0],
     now = marks.find((c) => c.k === best);
-  if (!now) {
+  if (!now || (S.aiming && top.k !== best)) {
     if (best !== null) S.st = {};
     best = top.k;
     since = S.now;

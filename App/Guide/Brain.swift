@@ -69,6 +69,9 @@ final class Brain {
         var iso = 0.0, shutter = 0.0
         var down: Double? // 폰이 아래를 보는 각도 (0 정면, 90 바로 아래)
         var roll: Double? // 폰이 시계 방향으로 기운 각도
+        var steady = false // 3초 살펴보고 순서대로 안내할지 (brain/guide/steady.js). 카메라 화면에서만 켠다
+        var aim: [Double]? // 폰이 향한 쪽 (쿼터니언)
+        var shake: Double? // 걷거나 흔들리는 정도 (중력의 배수)
     }
     private struct Check: Encodable {
         let sharp: [Int], small: [Int], faces: [[Double]]

@@ -5,7 +5,8 @@
 // 사람이 없는 구도: ask 누를 곳 · to 주제를 놓을 자리 [x('third' 'edge' 또는 숫자), y(null이면 그대로)] · hy 수평선 높이 · level 세로선 맞추기 · tilt 일부러 기울일 각도
 // point: 카페에서 잔이 아니라 사람이 누른 곳을 주인공으로 쓰는 구도
 // star: 앱이 스스로 찾은 것을 주인공으로 써도 되는 구도 (true면 무엇이든, 이름을 적으면 그것만)
-import { side, turn, move, done, ask, needTele, needWide, UP, DOWN } from './common.js';
+import { S } from '../state.js';
+import { side, turn, move, done, ask, needTele, needWide, lensing, before, loose, wide, UP, DOWN } from './common.js';
 import { EXTRA } from './extra.js';
 import { SELFIE } from './selfie.js';
 export const STORIES = {
@@ -206,10 +207,10 @@ export function gridOf(m) {
 }
 // 줌과 폰 각도부터. 고칠 것이 있으면 true. x는 { zoom, low, down }이고 사진 보기에서는 null
 export function setup(o, m, st, x) {
-  if (m.tele && x && x.zoom < m.tele - (st.ok ? 0.3 : 0.15)) return !!ask(o, `${m.tele}배로 확대하고 크기가 안 맞으면 앞뒤로 움직이세요`, m.tele);
+  if (m.tele && x && x.zoom < m.tele - (loose(st) ? 0.3 : 0.15)) return !!ask(o, `${m.tele}배로 확대하고 크기가 안 맞으면 앞뒤로 움직이세요`, m.tele);
   if (m.wide && needWide(x)) return !!ask(o, '0.5배로 바꿔 넓게 담아보세요', 0.5);
   if (m.down && x?.down != null) {
-    const s = st.ok ? 3 : 0;
+    const s = loose(st) ? (S.lock ? 8 : 3) : 0;
     if (x.down < m.down[0] - s) return !!ask(o, m.say[0]);
     if (x.down > m.down[1] + s) return !!ask(o, m.say[1]);
   }
@@ -217,10 +218,12 @@ export function setup(o, m, st, x) {
 }
 // 사람이 없는 구도의 안내
 export function story(f, m, tap, st, x) {
-  const s = st.ok ? 1.6 : 1,
+  const s = wide(st),
     H = f.horizon,
     o = { ok: false, tip: m.tips[0], boxes: [], pairs: [], lines: [], zoom: null };
-  if (setup(o, m, st, x)) return o;
+  if (S.stage && m.to && !tap && !(m.hy && H)) return { ...o, raw: true, text: m.ask }; // 누를 것이 있으면 먼저 부탁한다
+  if (lensing() && setup(o, m, st, x)) return o;
+  if (before()) return done(o);
   if (m.tilt && x?.roll != null) {
     st.lean ??= x.roll < -3 ? -1 : 1;
     const now = x.roll * st.lean;

@@ -1,5 +1,5 @@
 // 실내: 폰 세우기 → 세로선 기울기 → 누른 곳의 자리
-import { side, turn, move, done, ask, needTele, needWide } from './common.js';
+import { side, turn, move, done, ask, needTele, needWide, lensing, before, loose, wide } from './common.js';
 import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
@@ -31,16 +31,16 @@ const ASK = {
 };
 export const UPRIGHT = 10; // 폰이 이보다 위나 아래를 보면 벽이 기울어 보인다
 export function advise(f, mode, tap, st, x) {
-  const s = st.ok ? 1.6 : 1,
+  const s = wide(st),
     kind = mode === 'auto' ? (tap ? 'thirds' : 'center') : mode,
     o = { ok: false, kind, tip: TIP[kind], boxes: [], pairs: [], lines: [], zoom: null };
-  if (kind === 'wide' && needWide(x)) return ask(o, '0.5배로 바꿔 방을 넓게 담아보세요', 0.5);
-  if (kind === 'detail' && needTele(x, st)) return ask(o, '2배로 확대해 소품을 크게 담아보세요', 2);
+  if (kind === 'wide' && lensing() && needWide(x)) return ask(o, '0.5배로 바꿔 방을 넓게 담아보세요', 0.5);
+  if (kind === 'detail' && lensing() && needTele(x, st)) return ask(o, '2배로 확대해 소품을 크게 담아보세요', 2);
   if (kind !== 'detail') {
     const d = x?.down;
-    if (d != null && Math.abs(d) > UPRIGHT * s)
+    if (lensing() && d != null && Math.abs(d) > UPRIGHT * (loose(st) ? Math.max(1.6, s) : 1))
       return ask(o, d > 0 ? '바닥이 많이 보여요. 폰을 똑바로 세우세요' : '천장이 많이 보여요. 폰을 똑바로 세우세요');
-    if (f.roll !== null) {
+    if (!before() && f.roll !== null) {
       o.lines.push({ roll: f.roll });
       if (Math.abs(f.roll) > 2 * s) {
         turn(o, f.roll);
@@ -54,6 +54,7 @@ export function advise(f, mode, tap, st, x) {
     if (mode === 'auto') o.tip = '가구나 창문을 톡 누르면 놓을 자리도 잡아드려요';
     return done(o);
   }
+  if (before()) return done(o);
   const mid = ['center', 'corner', 'door', 'wide'].includes(kind),
     t = { x: mid ? 0.5 : side(st, tap.x), y: kind === 'door' ? 0.5 : tap.y };
   o.pairs.push({ a: { x: tap.x, y: tap.y }, t });

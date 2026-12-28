@@ -29,6 +29,10 @@ export const S = {
   roll: null, // 폰이 시계 방향으로 기운 각도
   props: [], // 인물과 함께 보이는 소품
   shade: null, // 인물과 배경의 밝기
+  lock: null, // 3초 살펴보고 정한 구도 (guide/steady.js)
+  stage: null, // 순서대로 안내할 때의 지금 단계: walk · lens · fit. null이면 모두 함께 본다
+  skip: {}, // 하기 어려워 건너뛴 단계
+  aiming: false, // 구도를 정하려고 살펴보는 중
   sight: {}, // 최근에 본 것 { 이름: 본 시각 }. 제안을 고를 때 쓴다 (guide/ideas.js)
   now: 0,
   tapAt: null, // 화면을 누른 시각

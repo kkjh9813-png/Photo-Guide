@@ -2,7 +2,7 @@
 // detect/scan.js가 찾은 재료 → plans(구도마다 어디를 어디로 옮길지) → 다른 장면에서는 made()로 제안, '즉석 구도' 장면에서는 advise()로 안내
 import { S, onReset, withPeople } from '../state.js';
 import { scan, away, COLS, ROWS } from '../detect/scan.js';
-import { near, move, turn, done, blank } from './common.js';
+import { near, move, turn, done, blank, before, wide } from './common.js';
 import { measure } from './person.js';
 import { THINGS } from './cafe.js';
 export const modes = {
@@ -377,6 +377,7 @@ export function choose(got, now) {
 }
 function pickAuto(list, now) {
   if (S.mode !== 'auto') return S.mode;
+  if (S.lock) return (S.autoMode = S.lock.use);
   const p = (S.st.ok && list.includes(S.autoMode) && S.autoMode) || list[0] || 'thirds'; // 맞춰 놓은 구도는 그대로 둔다
   if (p === S.autoMode) since = now;
   else if (!S.autoMode || !list.includes(S.autoMode) || S.view !== 'live' || now - since > KEEP_MS) {
@@ -394,7 +395,7 @@ export function advise(f, got, now) {
     b = found[use]?.plan,
     o = { ...blank(), use },
     st = S.st,
-    s = st.ok ? 1.6 : 1;
+    s = wide(st);
   if (!b) return { ...o, raw: true, text: LACK[use][0], tip: LACK[use][1] };
   o.about = { title: b.title, text: b.text };
   o.paths = b.paths;
@@ -405,6 +406,7 @@ export function advise(f, got, now) {
     o.star = true;
   }
   if (b.ask) return { ...o, raw: true, text: b.ask };
+  if (before()) return done(o);
   if (b.level && f.roll != null) {
     o.lines.push({ roll: f.roll });
     if (Math.abs(f.roll) > 2 * s) {
@@ -413,7 +415,7 @@ export function advise(f, got, now) {
     }
   }
   // 옮길 자리는 한 번 정하면 그대로 둔다. 선의 종류나 구도가 바뀌면 새로 정한다
-  if (st.goal?.kind !== use + b.kind) st.goal = { kind: use + b.kind, t: b.t };
+  if (!(S.lock && st.goal) && st.goal?.kind !== use + b.kind) st.goal = { kind: use + b.kind, t: b.t };
   const t = st.goal.t;
   o.pairs.push({ a: { x: b.a.x, y: b.a.y }, t });
   const flat = use === 'sym'; // 대칭은 좌우만 맞춘다

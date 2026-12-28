@@ -1,4 +1,12 @@
 // 여러 장면이 같이 쓰는 계산과 문구
+import { S } from '../state.js';
+// 순서대로 안내할 때(steady.js) 이번 단계에서 볼 것인지. 줌과 각도는 맞추는 동안에도 크게 벗어나는지 본다
+export const sizing = () => S.stage !== 'fit',
+  lensing = () => !S.stage || S.stage === 'lens' || (S.stage === 'fit' && !S.skip.lens),
+  before = () => !!S.stage && S.stage !== 'fit', // 아직 맞추기 전 단계
+  loose = (st) => st.ok || S.stage === 'fit',
+  wide = (st) => (st.ok ? (S.lock ? 2 : 1.6) : 1), // 맞춘 뒤에는 조금 움직여도 그대로 둔다
+  slackOf = (st) => (st.ok ? (S.lock ? 0.055 : 0.035) : 0);
 export const blank = () => ({
   ok: false,
   raw: false,
@@ -12,7 +20,7 @@ export const blank = () => ({
 });
 export const near = (v) => (v < 0.5 ? 1 / 3 : 2 / 3);
 export const side = (st, x) => {
-  if (!st.side || Math.abs(x - st.side) > 0.22) st.side = near(x);
+  if (!st.side || (!S.lock && Math.abs(x - st.side) > 0.22)) st.side = near(x);
   return st.side;
 };
 // 아래 함수들은 안내 문구(text)와 화면 표시(act)를 한꺼번에 정한다
@@ -50,13 +58,14 @@ export function ask(o, text, zoom = null) {
   o.text = text;
   o.act = null;
   o.zoom = zoom;
+  o.lens = true;
   return o;
 }
 // x: { zoom, low, down }. 사진 보기에서는 모르므로 null이고 그때는 통과시킨다
-export const needTele = (x, st) => !!x && x.zoom < (st.ok ? 1.8 : 1.9);
+export const needTele = (x, st) => !!x && x.zoom < (loose(st) ? 1.8 : 1.9);
 export const needWide = (x) => !!x && x.low <= 0.6 && x.zoom > 0.7; // 초광각이 없으면 권하지 않는다
 export const TOP = 80; // 바로 위에서 찍는 것으로 보는 각도
-export const needTop = (x, st) => x?.down != null && x.down < TOP - (st.ok ? 4 : 0);
+export const needTop = (x, st) => x?.down != null && x.down < TOP - (loose(st) ? (S.lock ? 8 : 4) : 0);
 export const done = (o) => {
   o.ok = true;
   o.act = null;
@@ -65,8 +74,15 @@ export const done = (o) => {
 };
 // 걷는 대신 줌으로 맞출 때의 배율. ratio는 지금 크기 ÷ 알맞은 크기. 추천할 만한 값이 없으면 null
 export function betterZoom(zoom, dir, ratio) {
+  if (!zoom) return null; // 셀카는 줌으로 맞추지 않는다
   const z = Math.round(Math.max(1, Math.min(3, zoom / ratio)) * 10) / 10;
   return (dir > 0 ? z > zoom + 0.08 : z < zoom - 0.08) ? z : null;
+}
+// 줌 단계에서는 걷는 대신 배율로 크기를 맞춘다. 맞는 배율이 없으면 넘어간다
+export function byZoom(o, zoom) {
+  if (!o.zoom) return done(o);
+  o.sized = true;
+  return ask(o, `${o.zoom}배로 ${o.zoom > zoom ? '확대하세요' : '줄이세요'}`, o.zoom);
 }
 // 폰 각도가 벗어났을 때의 문구 [더 숙여야 할 때, 더 들어야 할 때]
 export const UP = ['너무 올려다보고 있어요. 폰을 조금 세우세요', '폰을 낮추고 위쪽을 올려다보세요'],

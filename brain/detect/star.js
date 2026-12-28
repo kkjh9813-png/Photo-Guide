@@ -22,7 +22,7 @@ export function offer(q, now) {
     old = S.star;
   if (!old) S.star = next;
   else if (Math.hypot(next.x - old.x, next.y - old.y) < 0.2) Object.assign(old, { w, h, name: next.name || old.name, off: 0 });
-  else if (++old.off >= 3) S.star = next; // 세 번 이어서 다른 곳을 가리킬 때만 바꾼다
+  else if (!S.lock && ++old.off >= 3) S.star = next; // 세 번 이어서 다른 곳을 가리킬 때만 바꾼다
 }
 // 화면이 움직인 만큼 따라간다
 export function track(f) {

@@ -1,5 +1,5 @@
 // 건물: 세로선 기울기 → 꼭대기 여백 → 좌우 위치
-import { side, turn, move, phone, done, ask, needTele, needWide } from './common.js';
+import { side, turn, move, phone, done, ask, needTele, needWide, lensing, before, loose, wide as ease } from './common.js';
 import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
@@ -18,19 +18,19 @@ const TIP = {
   up: '바로 아래에서 올려다보면 건물이 하늘로 솟아 보여요',
 };
 export function advise(f, mode, tap, st, x) {
-  const s = st.ok ? 1.6 : 1,
+  const s = ease(st),
     t = f.top,
     o = { ok: false, tip: '', boxes: [], pairs: [], lines: [], zoom: null };
   o.tip = TIP[mode] || '';
-  if (mode === 'detail' && needTele(x, st)) return ask(o, '2~3배로 확대해 한 부분만 크게 담아보세요', 2);
-  if (mode === 'wide' && needWide(x)) return ask(o, '0.5배로 바꿔 거리까지 넓게 담아보세요', 0.5);
+  if (mode === 'detail' && lensing() && needTele(x, st)) return ask(o, '2~3배로 확대해 한 부분만 크게 담아보세요', 2);
+  if (mode === 'wide' && lensing() && needWide(x)) return ask(o, '0.5배로 바꿔 거리까지 넓게 담아보세요', 0.5);
   if (mode === 'up') { // 올려다보면 선이 모이는 것이 자연스러워 기울기는 보지 않는다
-    if (x?.down != null && x.down > (st.ok ? -30 : -35)) return ask(o, '건물 가까이에서 폰을 하늘 쪽으로 더 올려보세요');
+    if (lensing() && x?.down != null && x.down > (loose(st) ? -30 : -35)) return ask(o, '건물 가까이에서 폰을 하늘 쪽으로 더 올려보세요');
     return done(o);
   }
   const leanTip =
     Math.abs(f.lean) > 18 ? '올려다봐서 건물이 위로 모여 보여요. 폰을 세우고 뒤로 물러나면 반듯해져요' : '';
-  if (f.roll !== null) {
+  if (!before() && f.roll !== null) {
     o.lines.push({ roll: f.roll });
     if (Math.abs(f.roll) > 2 * s) {
       turn(o, f.roll);
@@ -47,6 +47,7 @@ export function advise(f, mode, tap, st, x) {
         text: '골목 끝을 화면에서 톡 눌러주세요',
         tip: '길이 모이는 곳이 사진의 중심이 돼요',
       };
+    if (before()) return done(o);
     const p = { a: tap, t: { x: 0.5, y: 0.45 } };
     o.pairs.push(p);
     o.tip = leanTip || '폰을 가슴 높이로 들면 길이 더 깊어 보여요';
@@ -60,6 +61,7 @@ export function advise(f, mode, tap, st, x) {
       text: '주인공을 화면에서 톡 눌러주세요',
       tip: leanTip || '하늘이 함께 보이면 가장 높은 건물을 알아서 찾아요',
     };
+  if (before()) return done(o);
   const wide = t && !tap && t.right - t.left > 0.45,
     mid = mode === 'center' || (mode === 'auto' && wide);
   if (!tap) o.boxes.push(t);

@@ -1,12 +1,13 @@
 // 장면 자동 인식: 사람, 물건, 바깥 풍경을 번갈아 살펴보고 장면을 바꾼다
 import { S, resetGuide, withPeople } from '../state.js';
 import { forgetAuto } from '../guide/auto.js';
-import { SCENE_SWITCH_MS } from '../config.js';
+import { SCENE_SWITCH_MS, SWAP_MS } from '../config.js';
 import { FOOD, INDOOR, FURNITURE } from '../guide/cafe.js';
 import { measure } from '../guide/person.js';
 import { decide } from './decide.js';
 import { readPlace } from './place.js';
 let seen = {},
+  swapAt = 0,
   tick = 0,
   turn = 0,
   want = '',
@@ -41,6 +42,7 @@ export const note = {
 export function forget() {
   seen = {};
   want = '';
+  swapAt = 0;
   S.settled = false;
 }
 // 이번에 추가로 살펴볼 것 (pose, things, out 가운데 하나 또는 없음)
@@ -91,5 +93,13 @@ export function choose(now) {
     want = '';
     change(s);
   }
+}
+// 구도를 정한 뒤에 사람이 들어오거나 나간 채로 이어지면 true. 그때는 다시 살펴본다
+export function swapped(now) {
+  if (S.picked) return false;
+  if (S.front || S.scene === 'selfie') return S.front !== (S.scene === 'selfie');
+  if (withPeople(decide(seen, S.scene)) === withPeople(S.scene) || S.marks.length) swapAt = 0;
+  else swapAt ||= now;
+  return swapAt > 0 && now - swapAt > SWAP_MS;
 }
 export const guess = () => decide(seen, '');

@@ -1,7 +1,8 @@
 // 스냅 사진 구도. 사진가들이 자주 쓰는 구도를 폰이 재면서 안내한다 (출처: docs/advice-sources.md)
 // size: 사람 키가 화면에서 차지할 비율 (by가 head면 코에서 어깨까지) · at: 기준점(eye 눈, mid 가운데, feet 발) · x, y: 놓을 자리 (x가 없으면 삼분할선)
 import { setup, edge } from './stories.js';
-import { move, phone, step, turn, done, betterZoom } from './common.js';
+import { S } from '../state.js';
+import { move, phone, step, turn, done, ask, betterZoom, byZoom, sizing, lensing, before, loose, slackOf } from './common.js';
 export const SNAP = {
   gaze: { name: '시선 여백', size: [0.5, 0.92], at: 'eye', y: 1 / 3 },
   frame: { name: '액자', size: [0.35, 0.62], at: 'mid', x: 0.5, y: 0.56 },
@@ -30,39 +31,49 @@ const say = (o, text) => {
 // x: { down: 폰이 아래를 보는 각도, roll: 시계 방향으로 기운 각도, props: 소품 목록, shade: {inside, around} }. 모르면 null
 export function advise(m, key, zoom, st, x, first) {
   const M = typeof key === 'string' ? SNAP[key] : key, // stories.js의 구도는 규칙을 그대로 받는다
-    slack = st.ok ? 0.035 : 0,
+    slack = slackOf(st),
     [lo, hi] = M.size,
-    big = M.by === 'head' ? m.head : m.h,
+    lens = S.stage !== 'walk' ? 1 : M.tele && x.zoom < M.tele ? M.tele / x.zoom : M.wide && x.low <= 0.6 && x.zoom > 0.7 ? 0.5 / x.zoom : 1, // 걷는 단계에서는 줌을 바꾼 뒤의 크기로 어림한다
+    big = (M.by === 'head' ? m.head : m.h) * lens,
     want = (lo + hi) / 2,
     mid = (m.top + m.bottom) / 2,
     ay = { eye: m.eyeY, mid, feet: m.bottom }[M.at];
-  if (Math.abs(m.turn) > 0.3) st.side = m.turn > 0 ? 1 / 3 : 2 / 3; // 바라보는 쪽을 비운다
+  if (S.lock && st.side); // 정한 자리는 그대로 둔다
+  else if (Math.abs(m.turn) > 0.3) st.side = m.turn > 0 ? 1 / 3 : 2 / 3; // 바라보는 쪽을 비운다
   else if (!st.side || Math.abs(m.cx - st.side) > 0.24) st.side = m.cx < 0.5 ? 1 / 3 : 2 / 3;
   const target = { x: M.x === 'edge' ? edge(st, m.cx) : (M.x ?? st.side), y: M.y },
     anchor = { x: m.cx, y: ay },
     o = { anchor, target, ok: false, tip: first, zoom: null, boxes: [m], pairs: [{ a: anchor, t: target }], lines: [] };
   const sized = (dir, text, known = true) => {
     o.zoom = betterZoom(zoom, dir, known ? big / want : 1.5);
+    if (S.stage === 'lens') {
+      if (M.tele || M.wide) o.zoom = null; // 배율이 정해진 구도
+      return byZoom(o, zoom);
+    }
     return step(o, dir < 0 ? 'back' : 'near', text, known && big / want);
   };
   // 줌과 폰 자세부터
-  if (M.tips) {
+  if (!lensing());
+  else if (M.tips) {
     if (setup(o, M, st, x.view === 'live' ? x : null)) return o;
   } else if (M.down && x.down !== null) {
-    if (x.down > M.down[1] + (st.ok ? 2 : 0)) return say(o, M.say[1]);
-    if (x.down < M.down[0] - (st.ok ? 2 : 0)) return say(o, M.say[0]);
+    const s = loose(st) ? (S.lock ? 8 : 2) : 0;
+    if (x.down > M.down[1] + s) return ask(o, M.say[1]);
+    if (x.down < M.down[0] - s) return ask(o, M.say[0]);
   }
   // 거리와 위치
-  if (M.full && !m.full) return sized(-1, '발끝까지 나오게 뒤로 물러나세요', false);
-  if (big > hi + slack) return sized(-1, '한 걸음 뒤로 물러나세요');
-  if (m.top < 0.01 && M.at !== 'eye') {
+  o.r = M.full && !m.full ? 1.5 : big > hi ? big / hi : big < lo ? big / lo : 1;
+  if (sizing() && M.full && !m.full) return sized(-1, '발끝까지 나오게 뒤로 물러나세요', false);
+  if (sizing() && big > hi + slack) return sized(-1, '한 걸음 뒤로 물러나세요');
+  if (!before() && m.top < 0.01 && M.at !== 'eye') {
     phone(o, 0, 0.12 - m.top);
     return o;
   }
-  if (big < lo - slack * (M.by ? 0.5 : 1)) {
-    if (move(o, 0.5 - m.cx, 0.5 - (M.by ? m.eyeY : mid), M.by ? 0.2 : 0.14, M.by ? 0.2 : 0.14)) return o;
+  if (sizing() && big < lo - slack * (M.by ? 0.5 : 1)) {
+    if (!S.stage && move(o, 0.5 - m.cx, 0.5 - (M.by ? m.eyeY : mid), M.by ? 0.2 : 0.14, M.by ? 0.2 : 0.14)) return o;
     return sized(1, (zoom < 1.8 && M.near) || '한 걸음 다가가세요');
   }
+  if (before()) return done(o);
   if (M.tilt && x.roll !== null) {
     if (!st.lean) st.lean = x.roll < -3 ? -1 : 1;
     const now = x.roll * st.lean;

@@ -173,12 +173,18 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         var q = look
         q.now = now * 1000
         q.ar = Double(CVPixelBufferGetWidth(buffer)) / Double(CVPixelBufferGetHeight(buffer))
+        q.steady = live
         guard q.guide else { return brain.step(q, city: nil, land: nil) }
         guard let plan = brain.plan() else { return nil }
         if live {
             q.front = facingFront?() == true
             q.down = tilt()
             q.roll = roll()
+            if let now = motion.deviceMotion {
+                let turn = now.attitude.quaternion, push = now.userAcceleration
+                q.aim = [turn.x, turn.y, turn.z, turn.w]
+                q.shake = (push.x * push.x + push.y * push.y + push.z * push.z).squareRoot()
+            }
         }
         if plan.pose {
             q.poseDone = true

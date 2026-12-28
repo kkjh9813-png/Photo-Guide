@@ -125,6 +125,14 @@ const rules = (d) => [
   { d, c: BLACK, a: 0.25, w: 3 },
   { d, c: WHITE, a: 0.7, w: 1 },
 ];
+// 살펴보는 동안의 동그라미. 남은 만큼 채워지고 가운데에 남은 초를 쓴다
+export const waitRing = ({ part, left }) => {
+  const x = S.W / 2,
+    y = S.H / 2,
+    out = ring(x, y, 28, WHITE);
+  if (part > 0.02) out.push({ d: [2, x, y, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(0.999, part), 1], c: YELLOW, a: 1, w: 5 });
+  return [...out, { ...label(x, y + 8, String(left)), s: 22, c: WHITE }];
+};
 // 안내를 껐을 때 보이는 보통 격자
 export const plainGrid = () => rules([1 / 3, 2 / 3].flatMap((v) => [0, v * S.W, 0, 1, v * S.W, S.H, 0, 0, v * S.H, 1, S.W, v * S.H]));
 // 구도선, 테두리, 주인공 표시점

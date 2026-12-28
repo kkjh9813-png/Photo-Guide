@@ -71,6 +71,8 @@ export function sense(q, now) {
   else awayAt ||= now;
   return awayAt > 0 && now - awayAt > AWAY_MS;
 }
+// 인식 하나가 끝내 답하지 않아도 살펴보기에 갇히지 않게 한다
+export const late = (now) => since !== null && now - aimedAt >= need + 2000;
 // 살펴보는 중에 보일 것. 다 살펴봤으면 구도를 정하고 null
 export function waiting(a, now) {
   const past = since === null ? 0 : Math.max(now - since, now - aimedAt - BUMPY_MS),

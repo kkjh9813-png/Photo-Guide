@@ -56,7 +56,7 @@ brain/               구도 판단 (자바스크립트)
   draw.js              화살표, 구도선, 테두리 그리기 목록
   guide/               person · room · cafe · landscape · building · free(장면별 안내), selfie(셀카 구도 21가지), pose(포즈 고르기), poses(포즈 64가지), posing(고른 포즈를 화면에 표시하고 고쳐 주기), figures.json(겹쳐 그리는 사람의 관절 각도), snap(스냅 구도), stories(흔하지 않은 구도 76가지), extra(더 다양한 구도 66가지. 필요한 것 need도 함께 적는다), ideas(예시 카드의 설명과 제안), compose(즉석 구도: 화면에서 찾은 재료로 구도 만들기), coach(사진가 조언), light(빛·흔들림·눈), steady(3초 살펴보고 순서대로 안내하기), auto(지금 화면에 가장 어울리는 구도 고르기), examples(예시 그림 제목)
   detect/              scene · decide(장면 인식), place(실내·자연·도시 단서), star(주제 스스로 찾기), lines(수평선·윤곽), scan(긴 선·선이 모이는 곳·빈 곳·틀·대칭), body(관절), things(물건), look(흐름)
-tests/               brain · stories · compose · selfie · pose · steady .test.mjs(121개), lib/(검사 도구), places.json(실제 사진 20장에서 잰 실내·바깥 값), mac/(맥 인식 확인), ui/(삭제 확인 창 누르기, 밀어서 고르기), photos/(점검용 사진)
+tests/               brain · stories · compose · selfie · pose · steady .test.mjs(122개), lib/(검사 도구), places.json(실제 사진 20장에서 잰 실내·바깥 값), mac/(맥 인식 확인), ui/(삭제 확인 창 누르기, 밀어서 고르기), photos/(점검용 사진)
 docs/advice-sources.md   조언의 출처와 기준
 tools/               모델 변환, 예시 그림, 아이콘을 다시 만드는 도구
 web/                 이전 웹 앱. 앱 빌드에는 들어가지 않는다

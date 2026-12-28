@@ -96,6 +96,9 @@ test('찍을 것을 못 찾으면 눌러 달라고 하고, 누르면 바로 맞�
   assert.match(last.text, /^3 맞추기 · 폰을/);
   assert.equal(last.marked, true);
 });
+test('인식 하나가 답하지 않아도 살펴보기에 갇히지 않는다', () => {
+  assert.ok(film(9, () => ({ pose: full(0.3), things: null })).lines.some((l) => /정했어요/.test(l)));
+});
 test('메뉴에서 고른 구도는 짧게 보고 바로 안내한다', () => {
   const { said, out } = film(8, () => ({ pose: joints(0.5, 0.17, 0.74), down: 15 }), pickFirst('person', 'low'));
   assert.ok(said.find((s) => /'로우앵글' 구도로 정했어요/.test(s[1]))[0] < 1.6);

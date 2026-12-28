@@ -61,7 +61,8 @@ function change(s) {
   forgetAuto();
   resetGuide();
 }
-export function choose(now) {
+// late면 아직 못 본 것이 있어도 본 것만으로 정한다
+export function choose(now, late = false) {
   if (S.picked) return;
   if (S.front) {
     // 앞 카메라는 나를 찍는 것이므로 바로 셀카로 안내한다
@@ -73,7 +74,7 @@ export function choose(now) {
     return change('free');
   }
   if (!S.settled) {
-    if (PROBES.some((k) => seen[SEES[k]] === undefined)) return;
+    if (!late && PROBES.some((k) => seen[SEES[k]] === undefined)) return;
     S.settled = true;
     change(decide(seen, S.scene));
     return;

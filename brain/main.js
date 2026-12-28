@@ -166,7 +166,7 @@ const soon = (quick = true) => steady.again(quick ? steady.SHORT_MS : steady.HOL
 function calmly(a, got, now) {
   if (!S.lock) {
     const before = S.scene;
-    choose(now);
+    choose(now, steady.late(now));
     if (S.scene !== before) {
       steady.newScene(now);
       a = null; // 다음 번에 새 장면으로 본다

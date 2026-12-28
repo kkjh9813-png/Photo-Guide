@@ -351,6 +351,7 @@ enum SelfCheck {
             look.aim = [0, 0, 0, 1]
             look.shake = 0.01
             look.poseDone = next.pose
+            look.things = next.things ? [] : nil // 못 찾았을 때 Eyes가 주는 값
             look.pose = next.pose ? shape.map { [x + $0.0, top + tall * $0.1, 0.9] } : nil
             look.city = [180, 240]
             look.land = [120, 160]

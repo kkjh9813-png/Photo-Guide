@@ -1,6 +1,8 @@
 // 건물: 세로선 기울기 → 꼭대기 여백 → 좌우 위치
 import { side, turn, move, phone, done, ask, needTele, needWide, lensing, before, loose, tilted, wide as ease } from './common.js';
 import { names } from './stories.js';
+import { S } from '../state.js';
+import { pickOf } from './taste.js';
 export const modes = {
   auto: { name: '자동' },
   center: { name: '건물 중앙' },
@@ -11,7 +13,7 @@ export const modes = {
   up: { name: '올려다보기' },
   ...names('city'),
 };
-export const autoList = () => ['auto', 'shape', 'detail', 'prow', 'wide', 'rhythm', 'dark', 'up', 'mirror', 'slash', 'door', 'arcade', 'corner', 'zigzag', 'eras', 'dome'];
+export const autoList = () => ['auto', 'alley', 'shape', 'detail', 'prow', 'wide', 'rhythm', 'dark', 'up', 'mirror', 'slash', 'door', 'arcade', 'corner', 'zigzag', 'eras', 'dome'];
 const TIP = {
   detail: '창문이나 간판 하나만 크게 담으면 색다른 사진이 돼요',
   wide: '0.5배는 가까이 서도 건물과 거리가 함께 담겨요',
@@ -63,7 +65,12 @@ export function advise(f, mode, tap, st, x) {
     };
   if (before()) return done(o);
   const wide = t && !tap && t.right - t.left > 0.45,
-    mid = mode === 'center' || (mode === 'auto' && wide);
+    best = S.aiming && mode === 'auto' && !tap ? pickOf('tall') : null; // 좋은 사진에서 배운 자리
+  if (best !== null) {
+    st.mid = best === 1;
+    if (!st.mid) st.side = [1 / 3, 0.5, 2 / 3][best];
+  }
+  const mid = mode === 'center' || (mode === 'auto' && !tap && (st.mid ?? wide));
   if (!tap) o.boxes.push(t);
   const a = tap ? { x: tap.x, y: tap.y } : { x: t.cx, y: t.top },
     ty = tap ? a.y : Math.max(0.08, Math.min(0.3, a.y));

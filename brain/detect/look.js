@@ -17,7 +17,8 @@ import { nextAuto } from '../guide/auto.js';
 import { mark, follow } from './lines.js';
 const { measure } = personGuide,
   { THINGS, tidy } = cafeGuide;
-let smooth = null,
+let seenH = null, // 최근에 본 수평선
+  smooth = null,
   held = null,
   lost = 9;
 export function forgetMotion() {
@@ -203,7 +204,9 @@ function outdoors(f) {
   return mode === S.mode ? a : { ...a, use: mode };
 }
 // got: { body, things, city, land } 가운데 이번에 살펴본 것
+export const horizonNow = () => seenH && S.now >= seenH.at && S.now - seenH.at < 3000 ? seenH.v : null;
 export function look(got, now) {
+  if (got.land?.horizon) seenH = { v: got.land.horizon, at: now };
   if (withPeople(S.scene)) {
     if (got.land && S.scene !== 'person') lines(got.land); // 작은 사람을 누른 곳 따라가기
     return person(got.body, now);

@@ -8,6 +8,7 @@
 import { S } from '../state.js';
 import { side, turn, move, done, ask, needTele, needWide, lensing, before, loose, wide, tilted, UP, DOWN } from './common.js';
 import { EXTRA } from './extra.js';
+import { ROAD } from '../detect/find.js';
 import { SELFIE } from './selfie.js';
 export const STORIES = {
   selfie: SELFIE, // 셀카 (selfie.js)
@@ -58,7 +59,7 @@ export const STORIES = {
       tips: ['같은 것들 사이에 다른 하나가 있으면 눈이 멈춰요', '불 켜진 창문 하나, 열린 창 하나를 찾아보세요', '무늬가 화면 끝까지 이어지게 채우세요', '무늬를 반듯하게 맞추면 다른 하나가 더 튀어요'] },
     spiral: { name: '소용돌이 계단', text: '위에서 내려다보고 중심을 살짝 비켜서', ask: '소용돌이의 중심을 톡 눌러주세요', to: [0.62, 0.4], down: [50, 90], say: ['난간 안쪽에서 폰을 아래로 숙이세요', ''],
       tips: ['계단 중심을 한가운데에서 살짝 비키면 더 빙글 돌아 보여요', '폰을 두 손으로 꼭 쥐고 내려다보세요', '난간 선이 화면 모서리에서 시작하게 하세요', '맨 아래층에서 올려다봐도 멋져요'] },
-    corner: { name: '모서리로 달리는 길', text: '높은 곳에서 길 끝을 화면 모서리에', ask: '길이 사라지는 끝을 톡 눌러주세요', to: ['edge', 0.18], down: [8, 60], say: DOWN,
+    corner: { name: '모서리로 달리는 길', star: [ROAD], text: '높은 곳에서 길 끝을 화면 모서리에', ask: '길이 사라지는 끝을 톡 눌러주세요', to: ['edge', 0.18], down: [8, 60], say: DOWN,
       tips: ['길을 대각선으로 놓으면 도시가 움직이는 것 같아요', '전망대나 옥상 카페에서 찍어보세요', '차가 많은 밤길은 빛의 강처럼 보여요', '길 하나만 남기고 나머지는 단순하게 담으세요'] },
     hole: { name: '구멍 너머 도시', text: '벽이나 난간의 구멍으로 엿보기', ask: '구멍 너머 보이는 것을 톡 눌러주세요', to: [0.5, 0.44],
       tips: ['둥근 창이나 벽의 구멍이 액자가 돼요', '구멍 너머를 톡 누르면 둘레가 어두워져요', '구멍에 바짝 붙거나 물러서며 크기를 맞추세요', '구름 한 점이나 탑 하나만 남겨보세요'] },
@@ -160,7 +161,7 @@ export const STORIES = {
       tips: ['창문 대신 창문이 만든 빛을 찍어보세요', '빛을 톡 눌러 나머지를 어둡게 하세요', '커튼을 조금만 열면 빛이 가늘어져요', '빛 속에 의자나 책 하나를 놓아보세요'] },
     mirror: { name: '거울 속 방', text: '거울 안에 또 하나의 방', ask: '거울 속을 톡 눌러주세요', to: ['third', 0.42],
       tips: ['거울에는 방의 가장 예쁜 쪽이 비치게 하세요', '비스듬히 서면 내 모습이 안 나와요', '거울 속을 톡 눌러 초점을 맞추세요', '거울 옆은 단순하게 비워두세요'] },
-    layers: { name: '방 너머 방', text: '문과 문이 겹쳐 안으로 깊어지게', ask: '가장 안쪽을 톡 눌러주세요', to: [0.5, 0.48], level: true,
+    layers: { name: '방 너머 방', star: [ROAD], text: '문과 문이 겹쳐 안으로 깊어지게', ask: '가장 안쪽을 톡 눌러주세요', to: [0.5, 0.48], level: true,
       tips: ['문틀이 두 겹 보이면 집이 깊어 보여요', '안쪽 방에만 불을 켜보세요', '문틀이 반듯하게 폰을 세우세요', '안쪽에 사람이 지나가면 이야기가 생겨요'] },
     floor: { name: '바닥의 시선', text: '0.5배로 바닥 가까이에서', wide: true, down: [-35, 4], say: ['', '폰을 바닥 가까이 내리고 똑바로 세우세요'],
       tips: ['바닥에 폰을 세우면 고양이 눈으로 본 방이 돼요', '마룻바닥 선이 안쪽으로 모이게 하세요', '러그나 슬리퍼를 앞에 크게 걸쳐보세요', '천장이 넓게 보이면 방이 높아 보여요'] },
@@ -221,7 +222,7 @@ export function story(f, m, tap, st, x) {
   const s = wide(st),
     H = f.horizon,
     o = { ok: false, tip: m.tips[0], boxes: [], pairs: [], lines: [], zoom: null };
-  if (S.stage && m.to && !tap && !(m.hy && H)) return { ...o, raw: true, text: m.ask }; // 누를 것이 있으면 먼저 부탁한다
+  if ((S.stage || S.aiming) && m.to && !tap && !(m.hy && H)) return { ...o, raw: true, text: m.ask }; // 누를 것이 있으면 먼저 부탁한다
   if (lensing() && setup(o, m, st, x)) return o;
   if (before()) return done(o);
   if (m.tilt && x?.roll != null) {

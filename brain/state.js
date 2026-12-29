@@ -32,6 +32,7 @@ export const S = {
   lock: null, // 5초 살펴보고 정한 구도 (guide/steady.js)
   stage: null, // 순서대로 안내할 때의 지금 단계: walk · lens · fit. null이면 모두 함께 본다
   skip: {}, // 하기 어려워 건너뛴 단계
+  clues: {}, // 살펴보는 동안 화면에서 찾은 단서 { 이름: 얼마나 자주 보였는지 0~1 } (detect/find.js)
   aiming: false, // 구도를 정하려고 살펴보는 중
   sight: {}, // 최근에 본 것 { 이름: 본 시각 }. 제안을 고를 때 쓴다 (guide/ideas.js)
   now: 0,

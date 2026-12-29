@@ -332,7 +332,7 @@ enum SelfCheck {
         steady(root)
     }
 
-    /// 3초 들고 있으면 구도를 정하고 위치부터 차례로 알려 주는지 본다. 화면은 PIC-wait, PIC-steps로 남긴다
+    /// 5초 들고 있으면 구도를 정하고 위치부터 차례로 알려 주는지 본다. 화면은 PIC-wait, PIC-steps로 남긴다
     private static func steady(_ root: UIView) {
         guard let brain = Brain(), let drawing = all(root, GuideView.self).first, let message = all(root, MessageView.self).first else { return log(false, "순서대로 안내") }
         let shape: [(Double, Double)] = [(0, 0.07), (0.01, 0.055), (-0.01, 0.055), (0.02, 0.06), (-0.02, 0.06), (0.06, 0.18), (-0.06, 0.18), (0.08, 0.32), (-0.08, 0.32),
@@ -341,7 +341,7 @@ enum SelfCheck {
         func frame(_ i: Int) -> Brain.Advice? {
             guard let next = brain.plan() else { return nil }
             var look = Brain.Look()
-            let tall = i < 60 ? 0.93 : 0.68, top = i < 60 ? 0.04 : 0.18, x = i < 90 ? 0.3 : 0.5 // 물러난 뒤 옆으로 옮긴다
+            let tall = i < 100 ? 0.93 : 0.68, top = i < 100 ? 0.04 : 0.18, x = i < 150 ? 0.3 : 0.5 // 물러난 뒤 옆으로 옮긴다
             look.now = 1000 + Double(i) * 100
             look.W = drawing.bounds.width
             look.H = drawing.bounds.height
@@ -359,20 +359,20 @@ enum SelfCheck {
                               land: next.land || next.light ? [UInt8](repeating: 120, count: 120 * 160 * 4) : nil)
         }
         let old = drawing.shapes
-        for i in 0..<120 {
+        for i in 0..<200 {
             guard let advice = frame(i) else { return log(false, "순서대로 안내 \(i)") }
             if said.last != advice.text { said.append(advice.text) }
-            if i == 18 || i == 80 {
+            if i == 30 || i == 140 {
                 drawing.shapes = advice.draw
                 message.clear()
                 message.show(advice.text, advice.tip, ok: advice.ok)
                 root.layoutIfNeeded()
-                picture(root, i == 18 ? "wait" : "steps")
+                picture(root, i == 30 ? "wait" : "steps")
             }
         }
         drawing.shapes = old
         message.clear()
-        log(said.count == 6 && said[0].contains("3초") && said[2].contains("정했어요") && said[3].hasPrefix("1 위치") && said[4].hasPrefix("3 맞추기") && said[5].hasPrefix("좋아요"), "순서대로 안내: \(said)")
+        log(said.count == 6 && said[0].contains("5초") && said[2].contains("정했어요") && said[3].hasPrefix("1 위치") && said[4].hasPrefix("3 맞추기") && said[5].hasPrefix("좋아요"), "순서대로 안내: \(said)")
     }
 
     /// 빈 의자와 테이블이 보일 때 앉을 자리, 팔 자리, 겹쳐 그린 사람을 본다. 화면은 PIC-seat로 남긴다

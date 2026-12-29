@@ -331,7 +331,10 @@ export function see(f, things) {
     if (score < 0.12 || (!plan && !o)) delete found[m];
     else found[m] = { score, plan: plan || o.plan, now: !!plan };
   }
+  return s;
 }
+// 화면을 눌러 달라고 하지 않고 바로 안내할 수 있는 구도가 있는지
+export const ready = (least) => ranked().some((m) => found[m].score >= least && !found[m].plan.ask && (m !== 'thirds' || S.star));
 const ranked = () => Object.keys(found).filter((m) => found[m].score >= SHOW).sort((a, b) => (a === 'thirds') - (b === 'thirds') || found[b].score - found[a].score); // 흔한 삼분할은 다른 것이 없을 때만
 
 // 다른 구도로 바꿔 보라는 제안 (예시 카드와 왼쪽 위 한 줄). 삼분할은 흔하므로 직접 누른 주제가 있을 때만
@@ -390,7 +393,8 @@ function pickAuto(list, now) {
 export function advise(f, got, now) {
   see(f, got.things);
   // 누른 주제가 있고 뒤에 선이 있으면 그 둘로 만든 구도가 먼저다
-  const list = ranked().sort((a, b) => (S.marks.length ? (b === 'mine') - (a === 'mine') : 0)),
+  const asks = (m) => !!found[m].plan.ask,
+    list = ranked().sort((a, b) => (S.marks.length ? (b === 'mine') - (a === 'mine') : S.aiming ? asks(a) - asks(b) : 0)),
     use = pickAuto(list, now),
     b = found[use]?.plan,
     o = { ...blank(), use },

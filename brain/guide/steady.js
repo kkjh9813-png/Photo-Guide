@@ -4,6 +4,8 @@
 import { S, withPeople } from '../state.js';
 import { exampleFor } from './examples.js';
 import { forgetTally } from './auto.js';
+import { forgetTaste } from './taste.js';
+import { forgetFound } from '../detect/find.js';
 import { coach } from './coach.js';
 export const HOLD_MS = 5000, // 이만큼 들고 있으면 구도를 정한다
   SHORT_MS = 800; // 구도를 직접 골랐거나 화면을 눌렀을 때는 짧게
@@ -24,7 +26,7 @@ const STILL = 14, // 들고 있는 동안 이 각도(도) 안에서 흔들리는
   SKIP_MS = 12000,
   LENS_MS = 9000;
 const NEXT = { walk: 'lens', lens: 'fit' },
-  KEEP = ['side', 'hy', 'sy', 'spot', 'plan', 'goal', 'lean', 'edge']; // 한 번 정하면 바꾸지 않는 자리
+  KEEP = ['side', 'mid', 'hy', 'sy', 'spot', 'plan', 'goal', 'lean', 'edge']; // 한 번 정하면 바꾸지 않는 자리
 let need = HOLD_MS,
   since = null, // 마지막으로 폰을 읽은 시각
   past = 0, // 같은 곳을 살펴본 시간
@@ -47,6 +49,8 @@ export function again(ms = HOLD_MS) {
   S.skip = {};
   awayAt = 0;
   forgetTally();
+  forgetTaste();
+  forgetFound();
 }
 export const newScene = (now) => {
   sceneAt = now;
@@ -65,6 +69,8 @@ export function sense(q, now) {
       anchor = aim;
       past = 0;
       forgetTally();
+      forgetTaste();
+      forgetFound();
     } else past += Math.min(gone, 500) * (shake > SHAKE ? BUMPY : 1); // 앱이 멈췄던 시간은 세지 않는다
     since = now;
     zoom = q.zoom;
@@ -79,7 +85,7 @@ export function sense(q, now) {
   return awayAt > 0 && now - awayAt > AWAY_MS;
 }
 // 인식 하나가 끝내 답하지 않아도 살펴보기에 갇히지 않게 한다
-export const late = () => past >= need + 2000;
+export const late = (more = 2000) => past >= need + more;
 // 살펴보는 중에 보일 것. 다 살펴봤으면 구도를 정하고 null
 export function waiting(a, now) {
   const ready = S.settled && a && past >= need && now - sceneAt >= Math.min(need, 1000);
@@ -102,6 +108,7 @@ function decide(a, now) {
     own = e.key.startsWith(S.scene + '-');
   S.lock = {
     use: own ? e.key.slice(S.scene.length + 1) : S.mode === 'auto' ? S.hold : S.mode,
+    base: S.mode === 'auto' && !S.hold && ['land', 'city', 'room', 'free'].includes(S.scene), // 그 장면의 기본 안내를 골랐는지. 정한 뒤에도 같은 것을 기준으로 삼는다
     title: e.title,
     text: e.text,
     n: Math.max(1, a.boxes?.length || 0),

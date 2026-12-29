@@ -112,6 +112,33 @@ test('인식이 흔들려도 한 번 정한 구도와 문구를 그대로 둔다
     assert.ok(after.length <= most, name + after.join('\n'));
   }
 });
+// 양쪽이 닮은 방. 가운데 문과 양옆 기둥이 있고, 오른쪽에 조명이 하나 있다
+const hall = (w, h) => {
+  const a = new Uint8Array(w * h * 4).fill(255);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const u = Math.abs(x / w - 0.5),
+        v = y / h,
+        c = u < 0.1 && v > 0.4 && v < 0.8 ? 40 : u > 0.25 && u < 0.32 ? 90 : v > 0.8 ? 120 : 200;
+      a.set([c, c, c], (y * w + x) * 4);
+    }
+  return a;
+};
+test('정한 뒤에도 정할 때와 같은 것을 기준으로 안내한다', () => {
+  const place = { interior_room: 0.6 },
+    subject = { boxes: [[0.65, 0.4, 0.2, 0.15, 0.8]], tags: {} };
+  const { out, lines } = film(16, () => ({ city: hall(180, 240), land: hall(120, 160), place, subject }));
+  assert.equal(out.scene, 'room');
+  assert.match(lines.at(-1), /^좋아요/, lines.join('\n')); // 옆의 물건을 가운데로 옮기라고 하지 않는다
+});
+test('안개가 없으면 안개 구도를 권하지 않고, 주제가 없어도 눌러 달라고만 하지 않는다', () => {
+  const place = { outdoor: 0.8, cityscape: 0.7, skyscraper: 0.6, building: 0.6 };
+  for (const at of [0.3, 0.45, 0.6]) {
+    const { out, lines } = film(16, () => ({ city: sea(180, 240, at), land: sea(120, 160, at), place }));
+    assert.notEqual(out.example.key, 'view-island');
+    assert.ok(!/톡 눌러/.test(out.text), lines.join('\n'));
+  }
+});
 test('메뉴에서 고른 구도는 짧게 보고 바로 안내한다', () => {
   const { said, out } = film(8, () => ({ pose: joints(0.5, 0.17, 0.74), down: 15 }), pickFirst('person', 'low'));
   assert.ok(said.find((s) => /'로우앵글' 구도로 정했어요/.test(s[1]))[0] < 1.6);

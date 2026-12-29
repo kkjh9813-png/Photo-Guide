@@ -5,18 +5,20 @@ import { SCENES, TITLES } from './guide/index.js';
 import { read } from './detect/lines.js';
 import { readThings } from './detect/things.js';
 import { toLandmarks, fromFace } from './detect/body.js';
-import { note, forget, nextProbe, choose, guess, swapped } from './detect/scene.js';
+import { note, forget, nextProbe, choose, guess, swapped, improvise } from './detect/scene.js';
 import { offer, tell } from './detect/star.js';
-import { look, forgetMotion } from './detect/look.js';
+import { find } from './detect/find.js';
+import { look, forgetMotion, horizonNow } from './detect/look.js';
 import { overlay, plainGrid, arrow, waitRing } from './draw.js';
 import { measureLight, sharpness, liveNote, photoNotes } from './guide/light.js';
-import { forgetAuto, announce } from './guide/auto.js';
+import { forgetAuto, announce, plain } from './guide/auto.js';
 import { exampleFor } from './guide/examples.js';
 import { coach, rotate } from './guide/coach.js';
 import { explain, remember } from './guide/ideas.js';
 import { meet, count, here, person, poses, scenery } from './guide/pose.js';
 import * as posing from './guide/posing.js';
-import { see, carry, forget as forgetMade } from './guide/compose.js';
+import { see, ready, carry, forget as forgetMade } from './guide/compose.js';
+import { learn } from './guide/taste.js';
 import * as steady from './guide/steady.js';
 import { PROPS, shade } from './guide/snap.js';
 let shown = null, // 지금 보이는 안내
@@ -171,6 +173,14 @@ function calmly(a, got, now) {
       steady.newScene(now);
       a = null; // 다음 번에 새 장면으로 본다
     }
+    if ((a?.raw || (S.scene === 'room' && plain())) && S.settled && !S.picked && S.mode === 'auto' && !S.marks.length && !withPeople(S.scene) && S.scene !== 'now' && steady.late(-500)) {
+      // 눌러 달라고 하는 대신 화면에서 찾은 선과 빈 곳으로 만들고, 그것도 없으면 건물 윤곽이나 수평선에 맞춘다
+      const to = ready(a?.raw ? 0.4 : 0.55) ? 'now' : !a?.raw || !['view', 'mix', 'free'].includes(S.scene) ? '' : S.clues.top > 0.5 ? 'city' : horizonNow() ? 'land' : '';
+      if (to) {
+        improvise(to);
+        return answer(steady.waiting(null, now), null);
+      }
+    }
     const wait = steady.waiting(a, now);
     S.st.ok = false;
     if (wait) return answer(wait, null);
@@ -253,7 +263,7 @@ globalThis.brain = {
       subject: turn % 6 === 1 && !S.marks.length && !withPeople(S.scene) && S.scene !== 'cafe', // 눈에 띄는 것
     };
     // 다른 장면에서도 가끔 선과 빈 곳을 보고 새 구도를 만들어 제안한다
-    asked.scan = !now && turn % 6 === 3;
+    asked.scan = !now && (S.aiming ? turn % 3 === 1 : turn % 6 === 3);
     // 사람 장면이 아니어도 사람이 보이면 몇 명인지 가끔 센다
     asked.count = !withPeople(S.scene) && !asked.pose && turn % 12 === 10 && here(S.now);
     asked.face = asked.face || asked.count;
@@ -287,7 +297,13 @@ globalThis.brain = {
     if (city) {
       const f = read(city, q.city[0], q.city[1], true);
       if (asked.city) got.city = f;
-      if (asked.scan) see(f);
+      if (asked.scan) {
+        const s = see(f);
+        if (S.aiming) {
+          find(s, f, now);
+          learn(s, f, horizonNow());
+        }
+      }
       if (asked.spot) posing.track(f);
     }
     if (got.things && S.view === 'live') posing.furniture(got.things, now);

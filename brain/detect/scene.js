@@ -31,7 +31,7 @@ export const note = {
     sight = (sight ?? 0) + ((m ? 1 : 0) - (sight ?? 0)) * share;
     sightAt = S.now;
     if (m) tall += (m.h - tall) * (tall ? 0.3 : 1);
-    seen.person = sight > (seen.person ? 0.2 : 0.5) ? tall : 0;
+    seen.person = sight > (seen.person ? 0.2 : S.lock ? 0.5 : 0.3) ? tall : 0;
   },
   things(D) {
     let cafe = 0;
@@ -93,7 +93,7 @@ export function choose(now, late = false) {
     change(decide(seen, S.scene));
     return;
   }
-  if (S.marks.length || S.taps.length) return; // 직접 누른 곳이 있으면 장면을 바꾸지 않는다
+  if (S.marks.length || S.taps.length || S.scene === 'now') return; // 직접 누른 곳이 있으면 장면을 바꾸지 않는다
   const s = decide(seen, S.scene);
   if (s === S.scene) {
     want = '';
@@ -117,4 +117,6 @@ export function swapped(now) {
   else swapAt ||= now;
   return swapAt > 0 && now - swapAt > SWAP_MS;
 }
+// 이 장면에서 권할 것이 없어 지금 화면의 선과 빈 곳으로 구도를 만들 때
+export const improvise = (scene = 'now') => change(scene);
 export const guess = () => decide(seen, '');

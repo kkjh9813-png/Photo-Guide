@@ -2,6 +2,9 @@
 import { S } from '../state.js';
 import { near, side, turn, move, done, ask, needTele, needWide, lensing, before, wide, tilted } from './common.js';
 import { names } from './stories.js';
+import { pickOf } from './taste.js';
+import { seenNow } from './ideas.js';
+const calmWater = () => seenNow(['water_body', 'lake', 'river', 'ocean']); // 한가운데는 물에 비친 모습이 있을 때만 권한다
 export const modes = {
   auto: { name: '자동' },
   sky: { name: '하늘 넓게' },
@@ -54,7 +57,9 @@ export function advise(f, mode, tap, st, x) {
   if (before()) return done(o);
   if (H) {
     const fixed = { sky: 2 / 3, ground: 1 / 3, half: 0.5 }[mode];
-    if (!st.hy || fixed || (!S.lock && Math.abs(H.y - st.hy) > 0.24)) st.hy = fixed || near(H.y);
+    const best = S.aiming && !fixed ? pickOf('horizon', calmWater()) : null; // 좋은 사진에서 배운 높이
+    if (best !== null) st.hy = [1 / 3, 0.5, 2 / 3][best];
+    else if (!st.hy || fixed || (!S.lock && Math.abs(H.y - st.hy) > 0.24)) st.hy = fixed || near(H.y);
     o.lines.push({ y: H.y, deg: H.deg, to: st.hy });
     o.tip =
       TIP[mode] ||

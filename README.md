@@ -40,7 +40,7 @@ node --test tests/*.mjs
 
 GitHub에 올리면 다음을 자동으로 확인한다.
 
-1. 구도 판단 검사 122개
+1. 구도 판단 검사 125개
 2. 아이폰용 빌드와 설치 파일(IPA) 만들기
 3. 가상 아이폰 17에서 앱을 켜 화면 배치, 안내 돌리기, 비율, 배경 흐림, 사진 보관, 여러 장 고르기, 인식 점검
 4. 맥에서 사람 관절과 얼굴 인식 결과 출력
@@ -106,12 +106,13 @@ GitHub에 올리면 다음을 자동으로 확인한다.
 | 더 다양한 구도 66가지 (필요한 것도 함께) | `brain/guide/extra.js`, 그림은 `tools/art/extra.py` |
 | 왼쪽 위 예시 카드의 설명과 제안 | 내용은 `brain/guide/ideas.js`, 모양은 `App/Screen/ExampleView.swift`, `ExampleCard.swift` |
 | 즉석 구도 (선, 여백, 대칭 등으로 만들기) | 만드는 규칙과 문구는 `brain/guide/compose.js`, 화면에서 찾기는 `brain/detect/scan.js` |
-| 눈에 띄는 주제 찾기 | `brain/detect/star.js` |
+| 눈에 띄는 주제 찾기 | `brain/detect/star.js`, 길 끝·문틀·건물은 `find.js` |
+| 좋은 사진에서 배운 자리 | `brain/guide/taste.js`, 숫자는 `learned.js`(손으로 고치지 않음), 방법은 `docs/learning.md` |
 | 셀카 구도 21가지 | `brain/guide/selfie.js` |
 | 스냅 구도 7가지 | `brain/guide/snap.js` |
 | 사진가 조언의 기준과 문구 | `brain/guide/coach.js` |
 | 포즈의 이름과 설명 | `brain/guide/poses.js`. 고르는 규칙은 `pose.js`, 앉을 자리 표시와 자세 고치기는 `posing.js` |
-| 살펴보는 시간(3초), 안내 순서, 다시 살펴보는 기준 | `brain/guide/steady.js` 맨 위의 숫자 |
+| 살펴보는 시간(5초), 안내 순서, 다시 살펴보는 기준 | `brain/guide/steady.js` 맨 위의 숫자 |
 | 화면에 겹쳐 그리는 자세 | `brain/guide/figures.json` (설명 그림도 같은 값을 쓴다) |
 | 예시 그림 제목과 설명 | `brain/guide/examples.js` |
 | 위쪽 장면·구도 메뉴 | `App/Screen/SceneMenu.swift`, 이름은 `brain/guide/index.js`와 각 장면 파일의 `modes` |

@@ -73,8 +73,14 @@ enum SelfCheck {
                 log(grid.isHidden && words().isEmpty && all(page.view, GuideView.self).allSatisfy(\.shapes.isEmpty) && button("갤러리에서 사진 고르기")?.isHidden == true, "사진을 열면 사진만 보임: \(words())")
                 picture(page.view, "photo")
                 button("구도 제안")?.sendActions(for: .touchUpInside)
-                after(5) {
-                    log(words().contains { $0.contains("좋아요") || $0.contains("맞아요") || $0.contains("눌러") }, "구도 제안: \(words())")
+                // 느린 맥에서는 처음 살펴볼 때 오래 걸리므로 답이 나올 때까지 최대 25초 기다리고, 걸린 시간을 남긴다
+                let asked = CACurrentMediaTime()
+                func told() -> Bool { words().contains { $0.contains("좋아요") || $0.contains("맞아요") || $0.contains("눌러") } }
+                func wait(_ done: @escaping () -> Void) {
+                    if told() || CACurrentMediaTime() - asked > 25 { done() } else { after(0.5) { wait(done) } }
+                }
+                wait {
+                    log(told(), "구도 제안: \(words()) \(String(format: "%.1f", CACurrentMediaTime() - asked))초")
                     picture(page.view, "suggest")
                     button("구도 제안")?.sendActions(for: .touchUpInside)
                     log(words().isEmpty && all(page.view, GuideView.self).allSatisfy(\.shapes.isEmpty), "다시 누르면 사진만 남음")

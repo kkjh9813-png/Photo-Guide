@@ -2,7 +2,7 @@
 // detect/scan.js가 찾은 재료 → plans(구도마다 어디를 어디로 옮길지) → 다른 장면에서는 made()로 제안, '즉석 구도' 장면에서는 advise()로 안내
 import { S, onReset, withPeople } from '../state.js';
 import { scan, away, COLS, ROWS } from '../detect/scan.js';
-import { near, move, turn, done, blank, before, wide } from './common.js';
+import { near, move, turn, done, blank, before, wide, tilted } from './common.js';
 import { measure } from './person.js';
 import { THINGS } from './cafe.js';
 export const modes = {
@@ -409,7 +409,7 @@ export function advise(f, got, now) {
   if (before()) return done(o);
   if (b.level && f.roll != null) {
     o.lines.push({ roll: f.roll });
-    if (Math.abs(f.roll) > 2 * s) {
+    if (tilted(st, f.roll, 2 * s)) {
       turn(o, f.roll);
       return o;
     }

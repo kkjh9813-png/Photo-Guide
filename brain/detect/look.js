@@ -159,6 +159,9 @@ function cafe(res) {
   }
   return cafeGuide.advise(all, mode, S.view === 'live' ? S.zoom : 1, S.st, known());
 }
+// 구도를 정한 뒤 폰은 그대로인데 선만 사라지거나 건너뛰었으면 잘못 본 것이다. 한동안 앞의 것을 믿는다
+const TRUST_MS = 8000;
+const still = (o) => S.lock && S.down !== null && o.down !== null && Math.abs(S.down - o.down) < 5 && S.now - o.at < TRUST_MS;
 function outdoors(f) {
   if (S.view === 'live') {
     held ??= {};
@@ -169,12 +172,12 @@ function outdoors(f) {
       const o = held[k];
       if (f[k]) {
         const jump = o && Math.abs((f[k].y ?? f[k].cx) - (o.v.y ?? o.v.cx)) > 0.12;
-        if (jump && ++o.j < 4) f[k] = o.v;
+        if (jump && (still(o) || ++o.j < 4)) f[k] = o.v;
         else {
           f[k] = jump ? f[k] : ease(o?.v, f[k], ks);
-          held[k] = { v: f[k], n: 0, j: 0 };
+          held[k] = { v: f[k], n: 0, j: 0, at: S.now, down: S.down };
         }
-      } else if (o && ++o.n < 6) f[k] = o.v;
+      } else if (o && (still(o) || ++o.n < 6)) f[k] = o.v;
       else held[k] = null;
     }
     if (f.roll !== null) {

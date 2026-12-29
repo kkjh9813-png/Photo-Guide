@@ -1,5 +1,5 @@
 // 실내: 폰 세우기 → 세로선 기울기 → 누른 곳의 자리
-import { side, turn, move, done, ask, needTele, needWide, lensing, before, loose, wide } from './common.js';
+import { side, turn, move, done, ask, needTele, needWide, lensing, before, loose, wide, tilted } from './common.js';
 import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
@@ -42,7 +42,7 @@ export function advise(f, mode, tap, st, x) {
       return ask(o, d > 0 ? '바닥이 많이 보여요. 폰을 똑바로 세우세요' : '천장이 많이 보여요. 폰을 똑바로 세우세요');
     if (!before() && f.roll !== null) {
       o.lines.push({ roll: f.roll });
-      if (Math.abs(f.roll) > 2 * s) {
+      if (tilted(st, f.roll, 2 * s)) {
         turn(o, f.roll);
         o.tip = '문틀이나 벽 모서리가 기울어 보여요';
         return o;

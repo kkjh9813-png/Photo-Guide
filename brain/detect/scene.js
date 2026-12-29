@@ -7,6 +7,9 @@ import { measure } from '../guide/person.js';
 import { decide } from './decide.js';
 import { readPlace } from './place.js';
 let seen = {},
+  sight = null, // 사람이 최근에 보인 비율 0~1
+  sightAt = 0,
+  tall = 0, // 보인 사람의 크기
   swapAt = 0,
   tick = 0,
   turn = 0,
@@ -15,32 +18,43 @@ let seen = {},
 const SEES = { pose: 'person', things: 'cafe', out: 'hor' },
   PROBES = Object.keys(SEES),
   HOME = { person: 'pose', wild: 'pose', urban: 'pose', cafe: 'things' };
+// 카메라 화면에서 순서대로 안내할 때는 단서를 여러 번 본 평균으로 본다. 한 번 잘못 본 것에 장면이 바뀌지 않게
+const blend = (now) => {
+  for (const [k, v] of Object.entries(now)) seen[k] = (S.aiming || S.lock) && typeof v === 'number' && typeof seen[k] === 'number' ? seen[k] + (v - seen[k]) * 0.3 : v;
+};
 export const note = {
   pose(l) {
     const m = measure(l, S.ar);
-    seen.person = m ? m.h : 0;
+    if (!(S.aiming || S.lock)) return void (seen.person = m ? m.h : 0);
+    // 멀리 있는 사람은 자주 놓친다. 최근 몇 초에 얼마나 자주 보였는지로 있는지 없는지를 정한다
+    const share = sight === null ? 1 : 1 - Math.exp(-Math.max(0, S.now - sightAt) / 4000);
+    sight = (sight ?? 0) + ((m ? 1 : 0) - (sight ?? 0)) * share;
+    sightAt = S.now;
+    if (m) tall += (m.h - tall) * (tall ? 0.3 : 1);
+    seen.person = sight > (seen.person ? 0.2 : 0.5) ? tall : 0;
   },
   things(D) {
-    seen.cafe = 0;
+    let cafe = 0;
     seen.indoor = D.some((d) => INDOOR.has(d.key));
     seen.furniture = D.some((d) => FURNITURE.has(d.key) && d.score >= 0.4);
     for (const d of D) {
-      if (FOOD.has(d.key) && d.score >= 0.4 && d.w * d.h > 0.008) seen.cafe += d.score;
-      else if (d.key === 'dining table' && d.score >= 0.5) seen.cafe += 0.5;
+      if (FOOD.has(d.key) && d.score >= 0.4 && d.w * d.h > 0.008) cafe += d.score;
+      else if (d.key === 'dining table' && d.score >= 0.5) cafe += 0.5;
     }
+    blend({ cafe });
   },
   place(p) {
-    Object.assign(seen, readPlace(p));
+    blend(readPlace(p));
   },
   out(c, l) {
-    seen.vert = c.roll === null ? 0 : c.vert;
-    seen.loose = c.vert;
+    blend({ vert: c.roll === null ? 0 : c.vert, loose: c.vert, hor: l.horizon?.sure || 0 });
     seen.top = !!c.top;
-    seen.hor = l.horizon?.sure || 0;
   },
 };
 export function forget() {
   seen = {};
+  sight = null;
+  tall = 0;
   want = '';
   swapAt = 0;
   S.settled = false;

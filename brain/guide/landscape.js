@@ -1,6 +1,6 @@
 // 풍경: 수평 → 수평선 높이 → 주인공 좌우
 import { S } from '../state.js';
-import { near, side, turn, move, done, ask, needTele, needWide, lensing, before, wide } from './common.js';
+import { near, side, turn, move, done, ask, needTele, needWide, lensing, before, wide, tilted } from './common.js';
 import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
@@ -37,7 +37,7 @@ export function advise(f, mode, tap, st, x) {
     const p = { a: { x: tap.x, y: tap.y }, t: { x: 0.5, y: 0.42 } };
     o.pairs.push(p);
     if (H) o.lines.push({ y: H.y, deg: H.deg });
-    if (H && Math.abs(H.deg) > 1.2 * s) {
+    if (H && tilted(st, H.deg, 1.2 * s)) {
       turn(o, H.deg);
       o.tip = '수평선이 기울었어요';
       return o;
@@ -70,7 +70,7 @@ export function advise(f, mode, tap, st, x) {
     o.pairs.push({ a: sub, t: { x: sx, y } });
     if (!H && !TIP[mode]) o.tip = '주인공을 선이 만나는 점에 놓으면 시선이 모여요';
   }
-  if (H && Math.abs(H.deg) > 1.2 * s) {
+  if (H && tilted(st, H.deg, 1.2 * s)) {
     turn(o, H.deg);
     o.tip = '수평선이 기울었어요';
     return o;

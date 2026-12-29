@@ -58,7 +58,7 @@ export function nextAuto(list, m, usual = true) {
   if (S.view === 'still') return list[0];
   if (S.lock) return (S.hold = S.lock.use || list[0]);
   const all = list.map((k, i) => ({ k, v: rate(k, m) - i * 0.01 + (usual && !i ? 0.15 : 0) }));
-  // 3초 살펴보는 동안에는 점수를 모아 가장 꾸준히 높은 것을 고른다
+  // 5초 살펴보는 동안에는 점수를 모아 가장 꾸준히 높은 것을 고른다
   if (S.aiming) for (const c of all) c.v = tally[c.k] = (tally[c.k] || 0) + c.v;
   const marks = all.sort((a, b) => b.v - a.v),
     top = marks[0],

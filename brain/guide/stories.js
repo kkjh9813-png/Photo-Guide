@@ -6,7 +6,7 @@
 // point: 카페에서 잔이 아니라 사람이 누른 곳을 주인공으로 쓰는 구도
 // star: 앱이 스스로 찾은 것을 주인공으로 써도 되는 구도 (true면 무엇이든, 이름을 적으면 그것만)
 import { S } from '../state.js';
-import { side, turn, move, done, ask, needTele, needWide, lensing, before, loose, wide, UP, DOWN } from './common.js';
+import { side, turn, move, done, ask, needTele, needWide, lensing, before, loose, wide, tilted, UP, DOWN } from './common.js';
 import { EXTRA } from './extra.js';
 import { SELFIE } from './selfie.js';
 export const STORIES = {
@@ -234,14 +234,14 @@ export function story(f, m, tap, st, x) {
   }
   if (m.level && f.roll != null) {
     o.lines.push({ roll: f.roll });
-    if (Math.abs(f.roll) > 2 * s) {
+    if (tilted(st, f.roll, 2 * s)) {
       turn(o, f.roll);
       return o;
     }
   }
   if (m.hy && H) {
     o.lines.push({ y: H.y, deg: H.deg, to: m.hy });
-    if (Math.abs(H.deg) > 1.2 * s) {
+    if (tilted(st, H.deg, 1.2 * s)) {
       turn(o, H.deg);
       return o;
     }

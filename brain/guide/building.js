@@ -1,5 +1,5 @@
 // 건물: 세로선 기울기 → 꼭대기 여백 → 좌우 위치
-import { side, turn, move, phone, done, ask, needTele, needWide, lensing, before, loose, wide as ease } from './common.js';
+import { side, turn, move, phone, done, ask, needTele, needWide, lensing, before, loose, tilted, wide as ease } from './common.js';
 import { names } from './stories.js';
 export const modes = {
   auto: { name: '자동' },
@@ -32,7 +32,7 @@ export function advise(f, mode, tap, st, x) {
     Math.abs(f.lean) > 18 ? '올려다봐서 건물이 위로 모여 보여요. 폰을 세우고 뒤로 물러나면 반듯해져요' : '';
   if (!before() && f.roll !== null) {
     o.lines.push({ roll: f.roll });
-    if (Math.abs(f.roll) > 2 * s) {
+    if (tilted(st, f.roll, 2 * s)) {
       turn(o, f.roll);
       o.tip = '건물이 기울어 보여요';
       if (t && !tap && mode !== 'alley') o.boxes.push(t);

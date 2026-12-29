@@ -5,8 +5,14 @@ export const sizing = () => S.stage !== 'fit',
   lensing = () => !S.stage || S.stage === 'lens' || (S.stage === 'fit' && !S.skip.lens),
   before = () => !!S.stage && S.stage !== 'fit', // 아직 맞추기 전 단계
   loose = (st) => st.ok || S.stage === 'fit',
-  wide = (st) => (st.ok ? (S.lock ? 2 : 1.6) : 1), // 맞춘 뒤에는 조금 움직여도 그대로 둔다
-  slackOf = (st) => (st.ok ? (S.lock ? 0.055 : 0.035) : 0);
+  wide = (st) => (S.lock ? (st.ok ? 2.5 : 1.35) : st.ok ? 1.6 : 1), // 맞춘 뒤에는 조금 움직여도 그대로 둔다. 손에 든 폰은 늘 조금씩 흔들린다
+  slackOf = (st) => (S.lock ? (st.ok ? 0.08 : 0.02) : st.ok ? 0.035 : 0);
+// 기울었는지. 한 번 바로 세웠으면 조금 더 기울 때까지 다시 말하지 않아 다른 안내와 번갈아 나오지 않는다
+export const tilted = (st, deg, limit) => {
+  const off = Math.abs(deg) > limit + (S.lock && st.level ? 2 : 0);
+  if (S.lock) st.level = !off;
+  return off;
+};
 export const blank = () => ({
   ok: false,
   raw: false,
@@ -42,9 +48,11 @@ export function move(o, dx, dy, tx, ty) {
   return true;
 }
 export function phone(o, dx, dy, text) {
-  const across = Math.abs(dx) >= Math.abs(dy) * 0.8,
+  // 순서대로 안내할 때는 가로와 세로 가운데 먼저 시작한 쪽을 끝낸 뒤에 다른 쪽을 말한다
+  const across = S.lock && S.st.across !== undefined && dx && dy ? S.st.across : Math.abs(dx) >= Math.abs(dy) * 0.8,
     dir = across ? (dx > 0 ? 'left' : 'right') : dy > 0 ? 'up' : 'down';
-  o.text = text || `폰을 ${Math.abs(across ? dx : dy) > 0.16 ? '' : '살짝 '}${WORD[dir]}`;
+  if (S.lock) S.st.across = across;
+  o.text = text || `폰을 ${S.lock || Math.abs(across ? dx : dy) > 0.16 ? '' : '살짝 '}${WORD[dir]}`; // 남은 거리는 화살표가 보여 준다
   o.act = { type: 'move', dir, dx, dy };
 }
 // ratio: 지금 크기 ÷ 알맞은 크기. 모르면 비워 둔다

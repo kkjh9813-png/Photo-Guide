@@ -32,7 +32,7 @@ let shown = null, // 지금 보이는 안내
   advice = null, // 지금 보이는 사진가 조언
   nextAdvice = null,
   adviceCount = 0,
-  calm = false, // 3초 살펴보고 순서대로 안내하는 중. 앱의 카메라 화면에서 쓴다
+  calm = false, // 5초 살펴보고 순서대로 안내하는 중. 앱의 카메라 화면에서 쓴다
   kept = null, // 다시 살펴보는 동안 왼쪽 위에 그대로 둘 예시
   faces = [];
 onReset(() => {
@@ -166,7 +166,7 @@ const soon = (quick = true) => steady.again(quick ? steady.SHORT_MS : steady.HOL
 function calmly(a, got, now) {
   if (!S.lock) {
     const before = S.scene;
-    choose(now, steady.late(now));
+    choose(now, steady.late());
     if (S.scene !== before) {
       steady.newScene(now);
       a = null; // 다음 번에 새 장면으로 본다

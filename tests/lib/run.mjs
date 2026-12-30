@@ -20,7 +20,7 @@ export const sea = (w, h, at, deg = 0) => {
 export const flat = (w, h) => new Uint8Array(w * h * 4).fill(120);
 // 무늬가 있는 그림. 누른 곳을 따라가려면 무늬가 필요하다
 export const rough = (w, h) => new Uint8Array(w * h * 4).map((_, i) => ((Math.floor((i >> 2) / w / 7) * 37 + Math.floor(((i >> 2) % w) / 7) * 53) % 97) + 60);
-export function run({ pose = null, things = [], city = flat(180, 240), land = flat(120, 160), scene = '', view = 'live', n = 25, before, down, roll, mode, faces, zoom = 1, low = 0.5, start = 1000, keep, place, subject, front, grid, high, guide = true, steady, aim, shake }) {
+export function run({ pose = null, things = [], city = flat(180, 240), land = flat(120, 160), scene = '', view = 'live', n = 25, before, down, roll, mode, faces, kinds, zoom = 1, low = 0.5, start = 1000, keep, place, subject, front, grid, high, guide = true, steady, aim, shake }) {
   if (!keep) B.begin(view, scene);
   before?.();
   let out;
@@ -28,7 +28,7 @@ export function run({ pose = null, things = [], city = flat(180, 240), land = fl
     if (mode && i === n - 15) B.mode(mode);
     const p = JSON.parse(B.plan());
     const q = { now: start + i * 100, ar: 0.75, W: 402, H: 536, zoom, low, zooming: false, guide, steady, aim: typeof aim === 'function' ? aim(i) : aim, shake, front, grid, high, poseDone: p.pose, down, roll, faces: p.face || (p.pose && !pose) ? faces : undefined,
-      pose: p.pose ? pose : undefined, things: p.things ? things : undefined, city: [180, 240], land: [120, 160], place: p.place ? place : undefined, subject: p.subject ? subject : undefined };
+      pose: p.pose ? pose : undefined, things: p.things ? things : undefined, city: [180, 240], land: [120, 160], place: p.place ? place : undefined, subject: p.subject ? subject : undefined, kinds: p.kinds ? (typeof kinds === 'function' ? kinds(i) : kinds) : undefined };
     out = JSON.parse(B.step(JSON.stringify(q), p.city ? city : null, p.land ? land : null));
   }
   return out;

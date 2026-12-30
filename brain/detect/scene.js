@@ -6,7 +6,9 @@ import { FOOD, INDOOR, FURNITURE } from '../guide/cafe.js';
 import { measure } from '../guide/person.js';
 import { decide } from './decide.js';
 import { readPlace } from './place.js';
+import { hints } from './kinds.js';
 let seen = {},
+  shape = {}, // 알아본 것들이 말해 주는 곳 (kinds.js)
   sight = null, // 사람이 최근에 보인 비율 0~1
   sightAt = 0,
   tall = 0, // 보인 사람의 크기
@@ -46,13 +48,24 @@ export const note = {
   place(p) {
     blend(readPlace(p));
   },
+  kinds() {
+    for (const [k, v] of Object.entries(hints())) shape[k] = shape[k] === undefined || S.view === 'still' ? v : shape[k] + (v - shape[k]) * 0.3;
+  },
   out(c, l) {
     blend({ vert: c.roll === null ? 0 : c.vert, loose: c.vert, hor: l.horizon?.sure || 0 });
     seen.top = !!c.top;
   },
 };
+// 사진 분류의 단서에 알아본 물건의 단서를 더한다
+function clues() {
+  if (seen.inside === undefined && !Object.values(shape).some((v) => v >= 0.3)) return seen;
+  const all = { ...seen };
+  for (const k of ['inside', 'outside', 'nature', 'urban', 'street', 'building']) all[k] = Math.max(seen[k] || 0, shape[k] || 0);
+  return all;
+}
 export function forget() {
   seen = {};
+  shape = {};
   sight = null;
   tall = 0;
   want = '';
@@ -90,11 +103,11 @@ export function choose(now, late = false) {
   if (!S.settled) {
     if (!late && PROBES.some((k) => seen[SEES[k]] === undefined)) return;
     S.settled = true;
-    change(decide(seen, S.scene));
+    change(decide(clues(), S.scene));
     return;
   }
   if (S.marks.length || S.taps.length || S.scene === 'now') return; // 직접 누른 곳이 있으면 장면을 바꾸지 않는다
-  const s = decide(seen, S.scene);
+  const s = decide(clues(), S.scene);
   if (s === S.scene) {
     want = '';
     return;
@@ -113,10 +126,10 @@ export function choose(now, late = false) {
 export function swapped(now) {
   if (S.picked) return false;
   if (S.front || S.scene === 'selfie') return S.front !== (S.scene === 'selfie');
-  if (withPeople(decide(seen, S.scene)) === withPeople(S.scene) || S.marks.length) swapAt = 0;
+  if (withPeople(decide(clues(), S.scene)) === withPeople(S.scene) || S.marks.length) swapAt = 0;
   else swapAt ||= now;
   return swapAt > 0 && now - swapAt > SWAP_MS;
 }
 // 이 장면에서 권할 것이 없어 지금 화면의 선과 빈 곳으로 구도를 만들 때
 export const improvise = (scene = 'now') => change(scene);
-export const guess = () => decide(seen, '');
+export const guess = () => decide(clues(), '');

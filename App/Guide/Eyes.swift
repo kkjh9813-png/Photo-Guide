@@ -10,17 +10,17 @@ final class Eyes {
         .nose, .leftEye, .rightEye, .leftEar, .rightEar, .leftShoulder, .rightShoulder, .leftElbow, .rightElbow,
         .leftWrist, .rightWrist, .leftHip, .rightHip, .leftKnee, .rightKnee, .leftAnkle, .rightAnkle, .neck,
     ]
-    private let model: MLModel?
+    private let model: MLModel?, wide: MLModel? // 테이블 위 물건 36가지, 건물·나무·문 같은 것까지 61가지
 
     init() {
         let setup = MLModelConfiguration()
         setup.computeUnits = .all
-        if let url = Bundle.main.url(forResource: "Things", withExtension: "mlmodelc") {
-            model = try? MLModel(contentsOf: url, configuration: setup)
-        } else {
-            model = nil
+        let open = { (name: String) in
+            Bundle.main.url(forResource: name, withExtension: "mlmodelc").flatMap { try? MLModel(contentsOf: $0, configuration: setup) }
         }
-        if model == nil { print("물건 인식 모델을 열지 못함") }
+        model = open("Things")
+        wide = open("Kinds")
+        if model == nil || wide == nil { print("물건 인식 모델을 열지 못함") }
     }
 
     /// 가상 아이폰에는 인식용 칩이 없어서 일반 연산으로 돌린다. 실제 폰에서는 아무 일도 하지 않는다
@@ -142,15 +142,20 @@ final class Eyes {
     }
 
     /// 물건 [x, y, 너비, 높이, 점수, 번호]. 번호는 brain/detect/things.js의 NAMES 순서
-    func things(_ buffer: CVPixelBuffer) -> [[Double]] {
-        guard let model, let image = Pixels.square(buffer, side: 320),
+    func things(_ buffer: CVPixelBuffer) -> [[Double]] { find(buffer, with: model, side: 320, least: 0.25) }
+
+    /// 건물, 나무, 문 … [x, y, 너비, 높이, 점수, 번호]. 번호는 brain/detect/kinds.js의 KINDS 순서
+    func kinds(_ buffer: CVPixelBuffer) -> [[Double]] { find(buffer, with: wide, side: 300, least: 0.2) }
+
+    private func find(_ buffer: CVPixelBuffer, with model: MLModel?, side: Int, least: Double) -> [[Double]] {
+        guard let model, let image = Pixels.square(buffer, side: side),
               let input = try? MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: image)]),
               let found = try? model.prediction(from: input).featureValue(for: "found")?.multiArrayValue
         else { return [] }
         var out: [[Double]] = []
         for row in 0..<found.shape[0].intValue {
             let score = found[[NSNumber(value: row), 4]].doubleValue
-            if score < 0.25 { break } // 점수가 높은 순서로 온다
+            if score < least { break } // 점수가 높은 순서로 온다
             out.append((0..<6).map { found[[NSNumber(value: row), NSNumber(value: $0)]].doubleValue })
         }
         return out

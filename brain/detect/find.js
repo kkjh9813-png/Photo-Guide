@@ -36,7 +36,7 @@ function sure(name, p) {
 export function find(s, f, now) {
   for (const [k, on] of Object.entries({ twin: s.mirror, road: s.point, frame: s.frame, top: f.top, face: !f.top && s.lines.filter((l) => l.kind !== 'd').length >= 6 })) S.clues[k] = (S.clues[k] ?? (on ? 1 : 0)) * 0.7 + (on ? 0.3 : 0);
   if (S.star) S.clues.lone = (S.clues.lone ?? lone(s.calm, S.star)) * 0.7 + lone(s.calm, S.star) * 0.3;
-  if (S.marks.length || S.star?.name) return; // 누른 곳과 아이폰이 이름까지 알아낸 것이 먼저다
+  if (S.marks.length) return;
   const t = f.top && !f.top.edge && f.top.right - f.top.left < 0.6 ? f.top : null,
     tall = t && Object.keys(TALL).find((k) => seen(TALL[k])),
     road = sure(ROAD, s.point && { x: s.point.x, y: s.point.y, w: 0.14, h: 0.12 }),
@@ -44,5 +44,6 @@ export function find(s, f, now) {
     b = s.frame,
     inner = S.scene === 'room' && sure(seen(['window', 'curtain']) && !seen(['door']) ? '창문' : '문', b && { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2, w: b.right - b.left, h: b.bottom - b.top }),
     best = road || inner || rise;
-  if (best) S.star = { ...best, at: now, k: null, off: 0 };
+  for (const p of [road, inner, rise]) if (p) S.found[p.name] = { ...p, at: now }; // 이 자리가 필요한 구도를 고르면 쓴다 (star.js suit)
+  if (best && !S.star?.name) S.star = { ...best, at: now, k: null, off: 0 };
 }

@@ -1,12 +1,14 @@
 // 자동: 지금 화면에 가장 어울리는 구도 하나를 골라 계속 쓴다. 사진을 찍어도 바꾸지 않는다
 // 점수는 화면에 보이는 것(물, 창문, 나무 …), 사람 크기, 폰 각도, 줌이 그 구도와 얼마나 맞는지로 매긴다
 import { S, withPeople } from '../state.js';
-import { STORIES, fits } from './stories.js';
+import { STORIES } from './stories.js';
 import { SNAP } from './snap.js';
 import { modes as PERSON } from './person.js';
 import { needs, visible, seenNow } from './ideas.js';
 import { ROAD } from '../detect/find.js';
 import { odds } from './taste.js';
+import { suit } from '../detect/star.js';
+import { kinds, count, crowd, contrast, isHouse } from '../detect/kinds.js';
 const TELL_MS = 6000, // 고른 구도 이름을 보여 주는 시간
   WAIT_MS = 2500, // 더 어울리는 구도가 이만큼 이어져야 바꾼다
   MARGIN = 0.15; // 점수 차이가 이보다 작으면 그대로 둔다
@@ -21,7 +23,7 @@ export function forgetAuto() {
 }
 export const forgetTally = () => (tally = {});
 // 화면을 눌러 줘야 시작하는 구도
-const TAP = { 'room-corner': [], 'room-window': ['창문'], 'room-door': ['문', '창문'], 'room-detail': ['조명', '샹들리에', '꽃', '잎'], 'room-thirds': ['의자', '소파', '조명'], 'land-road': [ROAD], 'city-alley': [ROAD] };
+export const TAP = { 'room-corner': [], 'room-window': ['창문'], 'room-door': ['문', '창문'], 'room-detail': ['조명', '샹들리에', '꽃', '잎', '식물', '꽃병', '시계', '액자', '벽난로', '조각상'], 'room-thirds': ['의자', '소파', '조명', '침대', '피아노', '기타', '벤치'], 'land-road': [ROAD], 'city-alley': [ROAD] };
 // 폰 각도나 줌이 이미 그 구도에 가까운지. [맞는지, 얼마나 맞는지 모를 때]
 const POSE = {
   tele: () => S.zoom >= 1.8, detail: () => S.zoom >= 1.8, close: () => S.zoom >= 1.8, wide: () => S.zoom < 0.7,
@@ -38,10 +40,40 @@ const MUST = {
   'city-eras': ['temple', 'castle'], 'city-dome': ['ceiling', 'dome', 'chandelier'], 'city-zigzag': ['fire_escape', 'stairs'], 'city-door': ['door'], 'free-drops': ['rain'], 'free-me': ['sun'], 'free-dial': ['sun'],
   'wild-fog': ['fog', 'haze'], 'wild-trace': ['sand', 'beach', 'snow'], 'wild-boulder': ['rocks', 'cliff'], 'urban-neon': ['sign', 'storefront', 'night_sky'], 'urban-tunnel': ['tunnel', 'corridor'], 'urban-escal': ['escalator', 'stairs'], 'person-rain': ['rain'],
 };
+// 알아본 것의 개수와 종류로 더하거나 빼는 점수 (detect/kinds.js)
+const few = (n) => (n === 1 ? 0.4 : n > 2 ? -0.5 : 0),
+  cut = (s) => (s.x - s.w / 2 < 0.03) + (s.x + s.w / 2 > 0.97) + (s.y - s.h / 2 < 0.03) + (s.y + s.h / 2 > 0.97), // 화면 가장자리에 닿은 변의 수
+  size = () => (S.star ? S.star.w * S.star.h : 0),
+  SMALL = ['flower', 'insect', 'mushroom', 'candle', 'cup', 'glass', 'cake', 'food', 'toy', 'vase', 'bottle'],
+  COLORFUL = ['balloon', 'umbrella', 'flower', 'flag', 'sign', 'bicycle'],
+  STILL = ['statue', 'fountain', 'clock', 'lighthouse', 'castle'],
+  TELLS = {
+    'free-repeat': () => (crowd() >= 3 ? 0.9 : -0.2),
+    'free-talk': () => (suit(['둘 사이']) ? 0.5 : -0.8),
+    'free-scale': () => (contrast() ? 0.4 : -0.5),
+    'free-color': () => (COLORFUL.includes(S.star?.kind) ? 0.4 : S.star?.kind ? -0.3 : 0),
+    'free-close': () => (SMALL.includes(S.star?.kind) && size() < 0.45 ? 0.9 : 0),
+    'free-center': () => (STILL.includes(S.star?.kind) ? 0.9 : 0),
+    'free-top': () => (count('food', 'cake', 'cup', 'book') >= 2 ? 0.3 : 0),
+    // 건물이 화면을 채우고 곧은 선이 많으면 창문의 줄이, 건물이 화면 밖까지 이어지면 넓게 담는 것이 어울린다
+    'city-rhythm': () => (count('window') >= 4 ? 1.2 : S.clues.face > 0.5 && !(S.clues.top > 0.3) && isHouse(S.star) && size() > 0.6 ? 1.4 : 0),
+    'city-wide': () => (S.low <= 0.6 && isHouse(S.star) && size() > 0.55 && cut(S.star) >= 3 && !(S.clues.face > 0.5) ? 0.9 : 0),
+    'city-detail': () => (S.star?.kind && !isHouse(S.star) && size() < 0.4 ? 0.9 : 0),
+    'city-corner': () => (isHouse(S.star) && size() < 0.3 && S.clues.lone > 0.6 ? -0.2 : -1.2),
+    'city-door': () => (count('door') === 1 && count('window') < 5 ? 0.3 : -0.2),
+    'view-signs': () => (count('sign') >= 2 ? 0.5 : count('sign') ? 0.1 : -0.3),
+    'view-stack': () => (count('skyscraper', 'building', 'tower') >= 3 ? 0.4 : 0),
+    'mix-tree': () => few(count('tree', 'palm')),
+    'land-alone': () => (S.star?.kind ? few(kinds().filter((o) => o.key === S.star.kind).length) : 0),
+    'land-look': () => (count('tree', 'palm') >= 3 ? 0.3 : 0),
+    'room-empty': () => few(count('chair', 'sofa', 'bench')),
+    'room-desk': () => (count('table') && count('book', 'lamp', 'cup') ? 0.3 : -0.2),
+  };
 const ALONE = new Set(['land-alone', 'free-lone', 'free-color', 'free-scale', 'free-dial']);
 function proof(id) {
-  let v = MUST[id] && !seenNow(MUST[id]) ? -1 : 0;
+  let v = MUST[id] && !seenNow(MUST[id]) ? -2 : 0;
   for (const [k, list] of Object.entries(CLUE)) if (list.includes(id)) v += (S.clues[k] || 0) * 0.5;
+  if (TELLS[id]) v += TELLS[id]();
   if (ALONE.has(id) && S.star) v += ((S.clues.lone ?? 0.5) - 0.5) * 1.4; // 둘레가 비어 있어야 외딴 하나로 보인다
   if (id === 'city-auto' && !S.marks.length && !S.star) v -= 0.9 * (1 - (S.clues.top || 0)); // 솟은 것도 주제도 없으면 눌러 달라고 하게 된다
   const p = id in LEAN && odds('horizon');
@@ -62,7 +94,7 @@ export function rate(key, m) {
   const asks = S.scene === 'cafe' ? own?.point : own?.ask || TAP[id];
   if (asks && !S.marks.length) {
     const M = own || { star: TAP[id] };
-    if (!S.star || !fits(M, S.star)) v -= S.aiming ? 0.9 : id === 'land-road' ? 0 : 0.6; // 화면을 눌러 달라고 하는 구도는 다른 것이 없을 때만
+    if (!suit(M.star)) v -= S.aiming ? 0.9 : id === 'land-road' ? 0 : 0.6; // 화면을 눌러 달라고 하는 구도는 다른 것이 없을 때만
     else if (M.star !== true) v += 0.4; // 이 구도에 꼭 맞는 주제를 찾았다
   }
   if (m && M?.size) {
@@ -76,7 +108,7 @@ export function rate(key, m) {
   }
   if (own?.turned && m) v += Math.abs(m.turn) >= 0.18 ? 0.3 : -0.1;
   if (own?.tele) v += S.zoom >= own.tele - 0.3 ? 0.2 : -0.35;
-  if (S.aiming && own?.tele && S.star && (S.star.w * own.tele) / S.zoom > 0.75) v -= 0.8; // 이미 크게 보이는 것을 더 확대하라고 하지 않는다
+  if (S.aiming && own?.tele && S.star && (S.star.w * own.tele) / S.zoom > (id === 'view-stack' ? 1.1 : 0.75)) v -= 0.8; // 이미 크게 보이는 것을 더 확대하라고 하지 않는다
   if (own?.wide) v += S.zoom < 0.7 ? 0.2 : -0.35;
   if (!M && POSE[key]) v += POSE[key]() ? 0.4 : -0.35;
   return v;

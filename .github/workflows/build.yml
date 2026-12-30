@@ -86,7 +86,7 @@ jobs:
           xcrun simctl bootstatus "$ID" -b > /dev/null; date
           # 사진 권한은 명령으로 줄 수 없다. 이 검사가 권한 창에서 '전체 접근 허용'을 누르고, 다음 점검이 그 권한을 이어 쓴다
           xcodebuild test -project PhotoGuide.xcodeproj -scheme DeleteTests -destination "id=$ID" -derivedDataPath sim \
-            CODE_SIGNING_ALLOWED=NO > ui.log 2>&1 || { grep -E "CHECK|error:|Failing|failed" ui.log | uniq | cut -c1-3000 | head -40; exit 1; }
+            CODE_SIGNING_ALLOWED=NO > ui.log 2>&1 || { grep -E "CHECK|error:|Failing|failed" ui.log | uniq | cut -c1-3000 | head -40; grep -v "^PIC-" ui.log | tail -40 | cut -c1-600; exit 1; }
           grep -E "CHECK|^PIC-|Test Case.*passed" ui.log
       - name: 가상 아이폰에서 켜 보기
         if: ${{ !cancelled() }}

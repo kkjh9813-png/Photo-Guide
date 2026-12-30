@@ -18,6 +18,9 @@ targets:
       - path: App/Models/Things.mlpackage
         type: file
         buildPhase: sources
+      - path: App/Models/Kinds.mlpackage
+        type: file
+        buildPhase: sources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.photoguide.camera

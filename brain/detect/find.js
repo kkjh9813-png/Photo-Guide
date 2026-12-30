@@ -1,11 +1,10 @@
-// 살펴보는 동안 주제가 될 곳을 스스로 찾는다: 길이나 복도의 선이 모이는 끝, 하늘로 솟은 건물이나 나무
+// 살펴보는 동안 주제가 될 곳을 스스로 찾는다: 길이나 복도의 선이 모이는 끝, 문틀과 창틀. 건물이나 나무는 kinds.js가 찾는다
 // 찾은 것은 S.star에 이름과 함께 두고, 그 뒤로는 star.js가 따라간다. 이름이 맞는 구도만 이것을 주인공으로 쓴다
 import { S } from '../state.js';
 import { COLS, ROWS } from './scan.js';
 export const ROAD = '길 끝';
 const SAME = 0.1, // 두 번 찾은 자리가 이보다 가까우면 같은 것으로 본다
-  FRESH_MS = 10000,
-  TALL = { 건물: ['building', 'skyscraper', 'cityscape', 'apartment'], 나무: ['tree', 'forest', 'palm_tree'] };
+  FRESH_MS = 10000;
 let last = {};
 export const forgetFound = () => {
   last = {};
@@ -36,13 +35,11 @@ function sure(name, p) {
 export function find(s, f, now) {
   for (const [k, on] of Object.entries({ twin: s.mirror, road: s.point, frame: s.frame, top: f.top, face: !f.top && s.lines.filter((l) => l.kind !== 'd').length >= 6 })) S.clues[k] = (S.clues[k] ?? (on ? 1 : 0)) * 0.7 + (on ? 0.3 : 0);
   if (S.star) S.clues.lone = (S.clues.lone ?? lone(s.calm, S.star)) * 0.7 + lone(s.calm, S.star) * 0.3;
-  if (S.marks.length || S.star?.name) return; // 누른 곳과 아이폰이 이름까지 알아낸 것이 먼저다
-  const t = f.top && !f.top.edge && f.top.right - f.top.left < 0.6 ? f.top : null,
-    tall = t && Object.keys(TALL).find((k) => seen(TALL[k])),
-    road = sure(ROAD, s.point && { x: s.point.x, y: s.point.y, w: 0.14, h: 0.12 }),
-    rise = tall ? sure(tall, { x: t.cx, y: t.top + 0.05, w: t.right - t.left, h: 0.16 }) : null,
+  if (S.marks.length) return;
+  const road = sure(ROAD, s.point && { x: s.point.x, y: s.point.y, w: 0.14, h: 0.12 }),
     b = s.frame,
     inner = S.scene === 'room' && sure(seen(['window', 'curtain']) && !seen(['door']) ? '창문' : '문', b && { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2, w: b.right - b.left, h: b.bottom - b.top }),
-    best = road || inner || rise;
-  if (best) S.star = { ...best, at: now, k: null, off: 0 };
+    best = road || inner;
+  for (const p of [road, inner]) if (p) S.found[p.name] = { ...p, at: now }; // 이 자리가 필요한 구도를 고르면 쓴다 (star.js suit)
+  if (best && !S.star?.name) S.star = { ...best, at: now, k: null, off: 0 };
 }

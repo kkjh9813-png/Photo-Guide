@@ -17,6 +17,7 @@ export function decide(e, now) {
   const known = e.inside !== undefined;
   if (known) {
     if (e.inside >= 0.15 * k('room') && e.inside > e.outside * k('room')) return 'room';
+    if (e.thing >= 0.5 * k('free')) return 'free'; // 동물, 탈것, 시계 같은 것 하나가 크게 보이면 풍경보다 그것이 주인공이다
     if (e.outside < 0.08) return v >= 0.9 * k('room') ? 'room' : 'free'; // 바깥이라는 단서가 전혀 없다
     if (e.urban >= 0.3 * k('mix') && e.nature >= 0.3 * k('mix')) return 'mix';
     if (e.street >= 0.45 * k('view')) return 'view';

@@ -12,8 +12,9 @@ import * as composeGuide from '../guide/compose.js';
 import * as stories from '../guide/stories.js';
 import * as selfieGuide from '../guide/selfie.js';
 import { visible } from '../guide/ideas.js';
-import { track, starBox } from './star.js';
-import { nextAuto } from '../guide/auto.js';
+import { track, starBox, suit } from './star.js';
+import { isTall } from './kinds.js';
+import { nextAuto, TAP } from '../guide/auto.js';
 import { mark, follow } from './lines.js';
 const { measure } = personGuide,
   { THINGS, tidy } = cafeGuide;
@@ -188,15 +189,21 @@ function outdoors(f) {
       held.lean = f.lean;
     } else held.roll = held.lean = null;
   }
+  // 솟은 것이 알아본 건물이나 나무면 그 상자에 맞춰 너비를 좁힌다
+  const s = S.star;
+  const tight = f.top && isTall(s) && Math.abs(s.x - f.top.cx) < 0.2 && s.w < f.top.right - f.top.left;
+  if (tight) f.top = { ...f.top, left: s.x - s.w / 2, right: s.x + s.w / 2, cx: s.x };
   const guide = { free: freeGuide, city: cityGuide, land: landGuide, room: roomGuide, view: stories.view, mix: stories.mix }[S.scene],
     list = guide.autoList(),
     picked = pickAuto(list, !!guide.advise),
     mode = picked === 'auto' && !guide.advise ? list[0] : picked,
     own = stories.STORIES[S.scene]?.[mode],
+    names = own ? own.star : TAP[S.scene + '-' + mode] || true,
     // 누른 곳이 없으면 스스로 찾은 주제를 쓴다. 자동에서는 다른 단서(솟은 것, 방 전체)가 없을 때만
-    star = !S.marks.length && S.star && (!own || stories.fits(own, S.star)) && !(mode === 'auto' && (f.top || S.scene === 'room')) ? S.star : null,
+    star = !S.marks.length && !(mode === 'auto' && (f.top || S.scene === 'room')) ? suit(names) : null,
     tap = S.marks[0] || star,
     a = own ? stories.story(f, own, tap, S.st, known()) : guide.advise(f, mode, tap, S.st, known());
+  if (tight && a.boxes[0] === f.top) a.boxes = [starBox(s)];
   if (star) {
     a.boxes = [starBox(star)];
     a.star = true;

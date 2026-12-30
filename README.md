@@ -40,7 +40,7 @@ node --test tests/*.mjs
 
 GitHub에 올리면 다음을 자동으로 확인한다.
 
-1. 구도 판단 검사 125개
+1. 구도 판단 검사 135개
 2. 아이폰용 빌드와 설치 파일(IPA) 만들기
 3. 가상 아이폰 17에서 앱을 켜 화면 배치, 안내 돌리기, 비율, 배경 흐림, 사진 보관, 여러 장 고르기, 인식 점검
 4. 맥에서 사람 관절과 얼굴 인식 결과 출력
@@ -94,7 +94,7 @@ GitHub에 올리면 다음을 자동으로 확인한다.
 | 왼쪽 위 설정 메뉴 (격자, 구도 안내, 인물사진, 플래시, 비율) | `App/Screen/QuickMenu.swift` |
 | 연속 촬영 간격과 최대 장수 | `App/Config.swift`의 `burst…` |
 | 화면 배치, 폰을 돌릴 때 안내 돌리기, 손동작, 버튼으로 촬영 | `App/Screen/CameraController.swift` |
-| 줌 줄, 구도 줄, 안내 문구 모양, 초점 네모, 셔터, 예시 카드 | `App/Screen/` 의 각 파일 |
+| 줌 줄, 안내 문구 모양, 초점 네모, 셔터, 예시 카드 | `App/Screen/` 의 각 파일 |
 | 사진 보관, 사진 앱에 저장 | `App/Album/AlbumStore.swift` |
 | 갤러리와 함께 지우기, 사진 권한 | `App/Album/Gallery.swift`, 권한 문구는 `project.yml` |
 | 찍은 사진 화면(바둑판, 한 장 보기, 구도 제안) | `App/Album/AlbumController.swift`, 바둑판은 `PhotoGrid.swift` |
@@ -106,6 +106,8 @@ GitHub에 올리면 다음을 자동으로 확인한다.
 | 더 다양한 구도 66가지 (필요한 것도 함께) | `brain/guide/extra.js`, 그림은 `tools/art/extra.py` |
 | 왼쪽 위 예시 카드의 설명과 제안 | 내용은 `brain/guide/ideas.js`, 모양은 `App/Screen/ExampleView.swift`, `ExampleCard.swift` |
 | 즉석 구도 (선, 여백, 대칭 등으로 만들기) | 만드는 규칙과 문구는 `brain/guide/compose.js`, 화면에서 찾기는 `brain/detect/scan.js` |
+| 건물, 나무, 문 등 무엇이 보이는지 | 이름과 무게는 `brain/detect/kinds.js`, 믿는 기준값은 `sure.js`, 그에 따른 구도 점수는 `brain/guide/auto.js`의 `TELLS` |
+| 대상에 맞추는 상자 | `brain/detect/snug.js`, `star.js` |
 | 눈에 띄는 주제 찾기 | `brain/detect/star.js`, 길 끝·문틀·건물은 `find.js` |
 | 좋은 사진에서 배운 자리 | `brain/guide/taste.js`, 숫자는 `learned.js`(손으로 고치지 않음), 방법은 `docs/learning.md` |
 | 셀카 구도 21가지 | `brain/guide/selfie.js` |
@@ -115,7 +117,7 @@ GitHub에 올리면 다음을 자동으로 확인한다.
 | 살펴보는 시간(5초), 안내 순서, 다시 살펴보는 기준 | `brain/guide/steady.js` 맨 위의 숫자 |
 | 화면에 겹쳐 그리는 자세 | `brain/guide/figures.json` (설명 그림도 같은 값을 쓴다) |
 | 예시 그림 제목과 설명 | `brain/guide/examples.js` |
-| 위쪽 장면·구도 메뉴 | `App/Screen/SceneMenu.swift`, 이름은 `brain/guide/index.js`와 각 장면 파일의 `modes` |
+| 위쪽 장면·구도 메뉴와 지금 구도 이름 | `App/Screen/SceneMenu.swift`, 이름은 `brain/guide/index.js`와 각 장면 파일의 `modes` |
 | 자동에서 가장 어울리는 구도 고르기 | 후보는 각 장면 파일의 `autoList`, 점수와 바꾸는 기준은 `brain/guide/auto.js` |
 | 실내 구도 | `brain/guide/room.js` |
 | 실내와 바깥 구분 | `brain/detect/place.js`, `decide.js` |
@@ -124,8 +126,8 @@ GitHub에 올리면 다음을 자동으로 확인한다.
 | 앱 이름, 버전, 권한 문구 | `project.yml` |
 | 예시 그림 | `tools/art/make.py`, `tools/art/stories.py`, `tools/art/selfie.py`, `tools/art/pose.py`(포즈) |
 | 아이콘 | `tools/icon/icon.svg`, `tools/icon/make.py` |
-| 물건 인식 모델 | `tools/model/to_ml.py` |
+| 물건 인식 모델 | 테이블 위 물건은 `tools/model/to_ml.py`, 건물·나무 등은 `tools/kinds/`(방법은 `docs/learning.md`) |
 
 ## 쓰인 모델
 
-`App/Models/Things.mlpackage`는 EfficientDet-Lite0(COCO, Apache-2.0)을 Core ML로 옮긴 것이다. 사람 관절과 얼굴은 iOS의 Vision 기능을 쓴다.
+`App/Models/Things.mlpackage`는 EfficientDet-Lite0(COCO, Apache-2.0)을, `Kinds.mlpackage`는 구글의 SSD MobileNetV2(Open Images V4, Apache-2.0)를 61가지로 줄이고 더 학습시켜 Core ML로 옮긴 것이다. 사람 관절과 얼굴은 iOS의 Vision 기능을 쓴다.

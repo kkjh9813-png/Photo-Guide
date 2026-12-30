@@ -1,0 +1,11 @@
+# 앱에서 쓰는 이름 → 모델이 아는 이름들
+G={
+ 'building':['Building','Office building','Convenience store'],'skyscraper':['Skyscraper'],'house':['House','Tree house','Porch'],'tower':['Tower'],'lighthouse':['Lighthouse'],'castle':['Castle'],
+ 'tree':['Tree','Willow','Maple','Christmas tree'],'palm':['Palm tree'],'flower':['Flower','Rose','Lily','Sunflower','Lavender'],'plant':['Plant','Houseplant','Flowerpot'],'mushroom':['Mushroom'],
+ 'car':['Car','Taxi','Van','Limousine','Ambulance','Land vehicle','Vehicle'],'bus':['Bus'],'truck':['Truck'],'train':['Train'],'motorcycle':['Motorcycle'],'bicycle':['Bicycle'],'plane':['Airplane','Helicopter','Aircraft'],'boat':['Boat','Canoe','Gondola','Barge','Watercraft'],
+ 'door':['Door'],'window':['Window'],'stairs':['Stairs'],'streetlight':['Street light'],'lamp':['Lamp','Lantern'],'statue':['Sculpture','Bronze sculpture','Bust'],'fountain':['Fountain'],'sign':['Traffic sign','Stop sign','Billboard'],'signal':['Traffic light'],'flag':['Flag'],
+ 'bench':['Bench'],'chair':['Chair','Stool'],'sofa':['Couch','Loveseat','Studio couch','Sofa bed'],'table':['Table','Desk','Coffee table','Kitchen & dining room table'],'bed':['Bed'],'shelf':['Bookcase','Shelf','Cabinetry'],'frame':['Picture frame','Poster'],'mirror':['Mirror'],'curtain':['Curtain'],'clock':['Clock','Wall clock'],'fireplace':['Fireplace'],
+ 'candle':['Candle'],'book':['Book'],'vase':['Vase'],'bottle':['Bottle'],'cup':['Coffee cup','Mug','Coffee','Tea'],'glass':['Wine glass','Cocktail','Beer','Juice'],'food':['Food','Dessert','Fruit','Baked goods','Snack','Fast food','Salad','Seafood','Vegetable'],'cake':['Cake','Pastry','Ice cream','Doughnut','Muffin','Cookie'],
+ 'cat':['Cat'],'dog':['Dog'],'bird':['Bird','Duck','Goose','Swan','Parrot','Owl','Eagle','Sparrow','Penguin','Chicken'],'horse':['Horse'],'animal':['Animal','Mammal','Cattle','Sheep','Deer','Elephant','Giraffe','Zebra','Monkey','Lion','Tiger','Bear','Goat','Camel','Squirrel','Rabbit','Fox'],'insect':['Butterfly','Insect','Bee','Dragonfly','Moths and butterflies','Beetle'],
+ 'umbrella':['Umbrella'],'balloon':['Balloon'],'tent':['Tent'],'toy':['Toy','Doll','Teddy bear'],'bag':['Handbag','Backpack','Suitcase'],'guitar':['Guitar'],'piano':['Piano'],
+}

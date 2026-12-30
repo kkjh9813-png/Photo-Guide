@@ -21,6 +21,7 @@ export const S = {
   H: 400,
   marks: [],
   star: null, // 스스로 찾은 주제 (detect/star.js)
+  found: {}, // 선에서 찾은 자리 { 이름: 길 끝, 문 … } (detect/find.js)
   taps: [], // 화면을 눌러 표시한 곳
   items: [], // 카페에서 찾은 물건
   st: {},
@@ -53,6 +54,7 @@ export function resetGuide(marksToo) {
   if (marksToo) {
     S.marks = [];
     S.star = null;
+    S.found = {};
     S.taps = [];
   }
   cleaners.forEach((f) => f(marksToo));

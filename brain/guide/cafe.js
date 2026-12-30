@@ -33,6 +33,7 @@ export const THINGS = {
   'cell phone': '휴대폰',
   laptop: '노트북',
   'teddy bear': '인형',
+  food: '음식', // 이것만 다른 모델이 찾는다 (detect/kinds.js)
 };
 const josa = (w) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를');
 const overlap = (a, b) => {
@@ -243,6 +244,7 @@ export const INDOOR = new Set([
 export const FURNITURE = new Set(['couch', 'bed', 'tv', 'refrigerator', 'microwave']);
 // 이 물건이 보이면 카페 장면으로 본다
 export const FOOD = new Set([
+  'food',
   'cup',
   'wine glass',
   'bottle',

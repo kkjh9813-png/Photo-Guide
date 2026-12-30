@@ -66,7 +66,6 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     func tap(_ p: CGPoint) { act { $0.tap(Double(p.x), Double(p.y)) } }
     func pose(_ key: String) { act { $0.pose(key) } }
     func wipe() { act { $0.wipe() } }
-    func mode(_ key: String) { act { $0.mode(key) } }
 
     func pick(_ scene: String, _ mode: String) { act { $0.pick(scene, mode) } }
     func menu(_ done: @escaping ([Brain.Scene]) -> Void) {
@@ -193,6 +192,7 @@ final class Guide: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if plan.place { q.place = eyes.place(buffer) }
         if plan.subject { q.subject = eyes.subject(buffer) }
         if plan.things { q.things = eyes.things(buffer) }
+        if plan.kinds { q.kinds = eyes.kinds(buffer) }
         // 관절을 못 찾았으면 얼굴이라도 찾아 본다
         if plan.face || (plan.pose && q.pose == nil) { q.faces = eyes.faces(buffer, blink: false) }
         if plan.light, let now = light?() {

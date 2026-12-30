@@ -13,7 +13,6 @@ final class CameraController: UIViewController {
     private let message = MessageView()
     private let zoomBar = ZoomBar()
     private let focusBox = FocusBox()
-    private let modeBar = ModeBar()
     private let shutter = ShutterButton()
     private let flash = UIView()
     private let thumb = UIButton(type: .custom)
@@ -101,7 +100,7 @@ final class CameraController: UIViewController {
         flash.isUserInteractionEnabled = false
         for item in [drawing, message, example] as [UIView] { overlay.addSubview(item) }
         for item in [focusBox, flash, wipe, overlay, zoomBar] as [UIView] { stage.addSubview(item) }
-        for item in [stage, modeBar, thumb, shutter, flip, settings, sceneMenu, lockLabel, burstLabel, count] as [UIView] { view.addSubview(item) }
+        for item in [stage, thumb, shutter, flip, settings, sceneMenu, lockLabel, burstLabel, count] as [UIView] { view.addSubview(item) }
 
         thumb.frame.size = CGSize(width: 48, height: 48)
         thumb.backgroundColor = UIColor(white: 0.17, alpha: 1)
@@ -152,15 +151,13 @@ final class CameraController: UIViewController {
         } else {
             stage.frame = settings.choice.ratio.box(in: room.size).offsetBy(dx: 0, dy: top)
         }
-        // 16:9에서는 위쪽 메뉴와 구도 줄이 화면 위에 겹치므로 안내가 그 자리를 피하게 한다
-        margin = wide ? (top: max(0, top - stage.frame.minY), bottom: 108) : (top: 0, bottom: 64)
+        // 16:9에서는 위쪽 메뉴가 화면 위에 겹치므로 안내가 그 자리를 피하게 한다
+        margin = wide ? (top: max(0, top - stage.frame.minY), bottom: 64) : (top: 0, bottom: 64)
         settings.center = CGPoint(x: 34, y: top - 24)
         place(sceneMenu, CGPoint(x: size.width / 2, y: top - 24), width: size.width - 124)
         place(lockLabel, CGPoint(x: size.width / 2, y: top + 64))
         place(burstLabel, CGPoint(x: size.width / 2, y: top + 104))
         let end = size.height - max(safe.bottom, 8)
-        modeBar.frame = CGRect(x: 0, y: wide ? stage.frame.maxY - 44 : room.maxY + 4, width: size.width, height: 40)
-        modeBar.backgroundColor = wide ? UIColor.black.withAlphaComponent(0.35) : .clear
         let panel = CGRect(x: 0, y: room.maxY + 44, width: size.width, height: end - room.maxY - 44) // 촬영 버튼이 놓이는 곳
         let gap = min(panel.width * 0.34, 135)
         let line = wide ? min(max(panel.midY, stage.frame.maxY + 43), size.height - 50) : panel.midY
@@ -279,7 +276,6 @@ final class CameraController: UIViewController {
         sceneMenu.onPick = { [weak self] scene, mode in self?.choose(scene, mode) }
         example.onPick = { [weak self] scene, mode in self?.choose(scene, mode) }
         example.onPose = { [weak self] key in self?.guide.pose(key) }
-        modeBar.onPick = { [weak self] key in self?.guide.mode(key) }
         shutter.addAction(UIAction { [weak self] _ in self?.shoot() }, for: .touchUpInside)
         let burst = UILongPressGestureRecognizer(target: self, action: #selector(bursted))
         burst.minimumPressDuration = Config.burstDelay
@@ -323,9 +319,8 @@ final class CameraController: UIViewController {
         message.show(advice.text, advice.tip, light: advice.light, ok: advice.ok)
         example.update(advice.example, visible: guiding && advice.settled)
         shutter.good = advice.ok
-        modeBar.update(advice.modes)
         if Date().timeIntervalSince(picking) > 0.5 {
-            sceneMenu.update(scene: advice.picked, mode: advice.picked.isEmpty ? "auto" : advice.modes.first(where: \.on)?.key ?? "auto")
+            sceneMenu.update(scene: advice.picked, mode: advice.picked.isEmpty ? "auto" : advice.modes.first(where: \.on)?.key ?? "auto", title: advice.title)
         }
         zoomBar.suggest(CGFloat(advice.zoom))
         wipe.isHidden = !(advice.marked && guiding)
@@ -337,7 +332,6 @@ final class CameraController: UIViewController {
         if now.grid != before.grid { guide.setGrid(now.grid) }
         if now.guide != before.guide {
             guide.setOn(now.guide)
-            modeBar.isHidden = !now.guide
             if !now.guide {
                 example.close()
                 example.isHidden = true

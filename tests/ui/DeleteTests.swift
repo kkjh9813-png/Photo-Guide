@@ -41,7 +41,7 @@ final class DeleteTests: XCTestCase {
         return (0..<side * side).filter { (6..<42).contains($0 % side) && (6..<42).contains($0 / side) && dots[$0] > 150 }.count
     }
 
-    /// 옆으로 밀어 여러 장을 고르고, 고른 것만 지우고, 구도 줄을 밀면 가운데 것이 선택되는지 본다
+    /// 옆으로 밀어 여러 장을 고르고, 고른 것만 지우는지 본다
     func testDragSelect() {
         let app = XCUIApplication()
         app.launchArguments = ["-dragcheck"]
@@ -70,18 +70,7 @@ final class DeleteTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["5장 선택"].waitForExistence(timeout: 5), "고른 네 장만 지워져야 한다: \(words(app))")
         app.buttons["취소"].tap()
         app.buttons["카메라로 돌아가기"].tap()
-
-        let first = app.buttons["자동"], second = app.buttons["삼분할"], middle = app.windows.firstMatch.frame.midX
-        XCTAssertTrue(second.waitForExistence(timeout: 5))
-        XCTAssertEqual(first.frame.midX, middle, accuracy: 2)
-        second.press(forDuration: 0.05, thenDragTo: first, withVelocity: .slow, thenHoldForDuration: 0.3) // 버튼 위에서 밀어도 된다
-        XCTAssertTrue(app.staticTexts["고름 삼분할"].waitForExistence(timeout: 5), "가운데에 놓은 구도가 선택돼야 한다: \(words(app))")
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertEqual(second.frame.midX, middle, accuracy: 2)
-        app.buttons["전신"].tap()
-        XCTAssertTrue(app.staticTexts["고름 전신"].waitForExistence(timeout: 5))
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertEqual(app.buttons["전신"].frame.midX, middle, accuracy: 2)
+        XCTAssertTrue(app.buttons["촬영"].waitForExistence(timeout: 5), "카메라 화면으로 돌아와야 한다: \(words(app))")
     }
 
     /// 화면 그림을 빌드 기록에 남긴다

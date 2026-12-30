@@ -35,7 +35,6 @@ enum SelfCheck {
         linking()
         quick(screen)
         words()
-        modeRow()
         develop()
         let album = album()
         let guide = Guide()
@@ -210,7 +209,13 @@ enum SelfCheck {
         root.layoutIfNeeded()
         let others = root.subviews.filter { $0 !== button && $0 is UIButton && !$0.isHidden }
         log(button.configuration?.title == "자연·인물 · 작은 사람, 큰 자연" && !others.contains { $0.frame.intersects(button.frame) }, "긴 메뉴 이름이 다른 버튼과 겹치지 않음: \(button.frame)")
+        button.update(scene: "city", mode: "auto", title: "문 하나")
+        log(button.configuration?.title == "도시·건물 · 문 하나", "고른 장면에서 자동으로 정한 구도 이름: \(button.configuration?.title ?? "")")
+        button.update(scene: "", mode: "auto", title: "전신")
+        root.layoutIfNeeded()
+        log(button.configuration?.title == "자동 · 전신" && button.menu?.children.count == 13, "자동일 때 지금 구도 이름: \(button.configuration?.title ?? "")")
         button.update(scene: "", mode: "auto")
+        log(button.configuration?.title == "장면 자동", "살펴보는 중에는 이름 없음")
         guard let brain = Brain() else { return }
         for scene in brain.menu() {
             for mode in scene.modes {
@@ -438,7 +443,7 @@ enum SelfCheck {
     /// 폰을 돌려도 제자리에 있어야 하는 것들의 자리
     private static func fixed(_ root: UIView) -> [CGRect] {
         root.layoutIfNeeded()
-        return root.subviews.filter { $0 is UIButton || $0 is ModeBar }.map(\.frame)
+        return root.subviews.filter { $0 is UIButton }.map(\.frame)
     }
 
     /// 폰을 돌리면 버튼은 그대로이고 안내 문구와 구도 그림만 도는지 본다
@@ -514,19 +519,17 @@ enum SelfCheck {
 
     /// 16:9에서 안내, 예시, 버튼이 서로 겹치지 않는지 본다
     private static func wideShot(_ screen: CameraController, _ stage: UIView) {
-        guard let root = screen.view, let words = all(root, MessageView.self).first, let zoom = all(root, ZoomBar.self).first, let row = all(root, ModeBar.self).first else { return log(false, "16:9 안내") }
+        guard let root = screen.view, let words = all(root, MessageView.self).first, let zoom = all(root, ZoomBar.self).first else { return log(false, "16:9 안내") }
         words.brief("두 걸음 물러나세요", "올려다봐서 건물이 위로 모여 보여요. 폰을 세우고 뒤로 물러나면 반듯해져요", seconds: 0.5)
-        row.update([("auto", "자동"), ("thirds", "삼분할"), ("center", "중앙"), ("full", "전신"), ("close", "클로즈업")].map { Brain.Mode(key: $0.0, name: $0.1, on: $0.0 == "thirds") })
         for angle in [90, 0] {
             screen.turn(to: angle)
             root.layoutIfNeeded()
             let text = words.convert(words.bounds, to: root)
-            log(stage.frame.contains(text) && !text.intersects(zoom.convert(zoom.bounds, to: root)) && !text.intersects(row.frame)
+            log(stage.frame.contains(text) && !text.intersects(zoom.convert(zoom.bounds, to: root))
                 && !root.subviews.contains { $0 is UIButton && $0.frame.intersects(text) }, "16:9 \(angle)° 안내 문구가 버튼과 겹치지 않음: \(text)")
         }
-        log(!zoom.convert(zoom.bounds, to: root).intersects(row.frame), "16:9 줌과 구도 줄이 겹치지 않음")
+        log(zoom.convert(zoom.bounds, to: root).maxY <= stage.frame.maxY + 1, "16:9 줌이 화면 안에 있음")
         picture(root, "wide")
-        row.update([])
     }
     private static func picture(_ root: UIView, _ name: String) {
         let image = UIGraphicsImageRenderer(size: root.bounds.size, format: .init(for: UITraitCollection(displayScale: 1.5))).image { root.layer.render(in: $0.cgContext) }
@@ -550,19 +553,7 @@ enum SelfCheck {
         log(Set(tops).count == 1, "문구가 바뀌어도 두 줄의 위아래 자리는 그대로: \(tops[0])")
     }
 
-    /// 고른 구도가 첫째든 마지막이든 한가운데에 오는지 본다. 손으로 미는 것은 tests/ui가 본다
-    private static func modeRow() {
-        let row = ModeBar(), names = ["자동", "삼분할", "중앙", "소품과 함께", "전신"]
-        row.frame = CGRect(x: 0, y: 0, width: 402, height: 40)
-        for i in names.indices {
-            row.update([]) // 새로 만들면 움직임 없이 바로 가운데에 온다
-            row.update(names.enumerated().map { Brain.Mode(key: "\($0)", name: $1, on: $0 == i) })
-            let on = all(row, UIButton.self).filter { $0.accessibilityTraits.contains(.selected) }
-            log(on.count == 1 && on[0].title(for: .normal) == names[i] && abs(on[0].center.x - row.contentOffset.x - 201) < 1 && on[0].titleColor(for: .normal) == .guideYellow, "고른 구도가 가운데: \(names[i])")
-        }
-    }
-
-    // MARK: 밀어서 여러 장 고르기, 구도 줄 밀기 (tests/ui/DeleteTests.swift가 손가락 대신 민다)
+    // MARK: 밀어서 여러 장 고르기 (tests/ui/DeleteTests.swift가 손가락 대신 민다)
 
     static var dragWanted: Bool { ProcessInfo.processInfo.arguments.contains("-dragcheck") }
     static func dragging(on screen: CameraController) {
@@ -571,13 +562,6 @@ enum SelfCheck {
         let album = AlbumStore()
         album.removeAll()
         for _ in 0..<9 { _ = album.add(data, scene: "free") }
-        let label = UILabel(frame: CGRect(x: 0, y: 200, width: 400, height: 40))
-        label.textColor = .white
-        screen.view.addSubview(label)
-        if let row = all(screen.view, ModeBar.self).first {
-            row.onPick = { label.text = "고름 " + $0 }
-            row.update(["자동", "삼분할", "중앙", "전신", "상반신"].enumerated().map { Brain.Mode(key: $1, name: $1, on: $0 == 0) })
-        }
         let page = AlbumController(album: album, guide: Guide())
         page.modalPresentationStyle = .fullScreen
         screen.present(page, animated: false)
@@ -691,6 +675,58 @@ enum SelfCheck {
         exit(failed == 0 ? 0 : 1)
     }
 
+    /// 두 번째 인식 모델: 실제 사진의 탑과 고양이를 알아보고, 상자가 딱 맞고, 카메라 화면에서 주제와 구도 이름으로 이어지는지 본다
+    private static func kinds(_ brain: Brain, _ eyes: Eyes, _ photos: String) {
+        // [이름, 번호(KINDS 순서. 탑은 등대로 봐도 된다), 왼쪽, 위, 오른쪽, 아래]
+        for (name, title, numbers, box) in [("tower", "탑", [3, 4], [0.398, 0.192, 0.672, 0.767]), ("cat", "고양이", [48], [0.003, 0, 0.956, 0.994])] as [(String, String, [Double], [Double])] {
+            guard let image = UIImage(contentsOfFile: photos + "/" + name + ".jpg"), let buffer = Pixels.buffer(from: image) else {
+                log(false, "사진 \(name) 열기: \(photos)")
+                continue
+            }
+            _ = eyes.kinds(buffer)
+            let start = Date(), found = eyes.kinds(buffer), ms = Int(Date().timeIntervalSince(start) * 1000)
+            print("CHECK KINDS", name, "\(ms)ms", found.prefix(4).map { $0.map { String(format: "%.3f", $0) }.joined(separator: " ") })
+            let best = found.first { numbers.contains($0[5]) }
+            let sides: [Double] = best.map { [$0[0], $0[1], $0[0] + $0[2], $0[1] + $0[3]] } ?? [9, 9, 9, 9]
+            let off = zip(sides, box).map { (a: Double, b: Double) in abs(a - b) }.max() ?? 1
+            log((best?[4] ?? 0) > 0.4 && off < 0.08, "\(title)을(를) 알아보고 상자가 딱 맞음: \(String(format: "%.2f", best?[4] ?? 0)), 어긋남 \(String(format: "%.3f", off))")
+            guard let city = Pixels.small(buffer, area: Config.cityPixels), let land = Pixels.small(buffer, area: Config.landPixels) else { continue }
+            let place = eyes.place(buffer)
+            var look = Brain.Look(), last: Brain.Advice?
+            brain.pick("", "auto")
+            brain.begin(view: "live", scene: "")
+            look.ar = Double(CVPixelBufferGetWidth(buffer)) / Double(CVPixelBufferGetHeight(buffer))
+            look.W = 300
+            look.H = 300 / look.ar
+            look.steady = true
+            look.down = 0
+            look.roll = 0
+            look.aim = [0, 0, 0, 1]
+            look.shake = 0
+            look.city = [city.width, city.height]
+            look.land = [land.width, land.height]
+            for i in 0..<70 {
+                guard let plan = brain.plan() else { return log(false, "plan") }
+                look.now = 1000 + Double(i) * 150
+                look.poseDone = plan.pose
+                look.things = plan.things ? [] : nil
+                look.place = plan.place ? place : nil
+                look.kinds = plan.kinds ? found : nil
+                last = brain.step(look, city: plan.city ? city.data : nil, land: plan.land || plan.light ? land.data : nil)
+                if i == 5 { log(last?.title == "", "살펴보는 중에는 구도 이름이 빔") }
+            }
+            log(last.map { !$0.title.isEmpty && $0.title == $0.example.title } ?? false, "\(title) 사진의 구도 이름: \(last?.scene ?? "-") / \(last?.title ?? "-") / \(last?.text ?? "-")")
+            let paper = UIImageView(image: image), marks = GuideView()
+            paper.frame = CGRect(x: 0, y: 0, width: look.W, height: look.H)
+            marks.frame = paper.bounds
+            marks.shapes = last?.draw ?? []
+            paper.addSubview(marks)
+            marks.setNeedsDisplay()
+            marks.layer.displayIfNeeded()
+            picture(paper, "kind-" + name)
+        }
+    }
+
     private static func brain() {
         guard let brain = Brain() else { return log(false, "brain.js 열기") }
         let eyes = Eyes()
@@ -722,6 +758,7 @@ enum SelfCheck {
         }
         // 실제 사진 (tests/photos)
         let photos = ProcessInfo.processInfo.arguments.last ?? ""
+        kinds(brain, eyes, photos)
         for name in ["astronaut", "coffee"] {
             guard let image = UIImage(contentsOfFile: photos + "/" + name + ".jpg"), let buffer = Pixels.buffer(from: image) else {
                 log(false, "사진 \(name) 열기: \(photos)")

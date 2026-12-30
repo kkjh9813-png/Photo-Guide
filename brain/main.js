@@ -6,7 +6,8 @@ import { read } from './detect/lines.js';
 import { readThings } from './detect/things.js';
 import { toLandmarks, fromFace } from './detect/body.js';
 import { note, forget, nextProbe, choose, guess, swapped, improvise } from './detect/scene.js';
-import { offer, tell } from './detect/star.js';
+import { offer, tell, settle } from './detect/star.js';
+import { watch, tags, eats, forgetKinds, zoomKinds } from './detect/kinds.js';
 import { find } from './detect/find.js';
 import { look, forgetMotion, horizonNow } from './detect/look.js';
 import { overlay, plainGrid, arrow, waitRing } from './draw.js';
@@ -137,6 +138,7 @@ function answer(p, d) {
     modes: modes(),
     scene: S.scene,
     picked: S.picked || '',
+    title: !S.guide || (calm && !S.lock) ? '' : S.lock?.title || exampleFor(S, d).title,
     settled: calm ? !!kept : S.settled,
     marked: S.marks.length + S.taps.length > 0 || !!pose,
     light: (S.guide && S.view === 'live' && (!calm || p?.ok) && light?.text) || '',
@@ -157,6 +159,7 @@ function anew() {
   forget();
   forgetAuto();
   forgetMade();
+  forgetKinds();
   resetGuide(true);
   if (S.picked) restore();
   keep();
@@ -173,7 +176,8 @@ function calmly(a, got, now) {
       steady.newScene(now);
       a = null; // 다음 번에 새 장면으로 본다
     }
-    if ((a?.raw || (S.scene === 'room' && plain())) && S.settled && !S.picked && S.mode === 'auto' && !S.marks.length && !withPeople(S.scene) && S.scene !== 'now' && steady.late(-500)) {
+    const lines = S.scene === 'city' && plain() && !(S.clues.top > 0.5) && ready(0.65); // 솟은 것이 없고 선이 뚜렷한 건물
+    if ((a?.raw || lines || (S.scene === 'room' && plain())) && S.settled && !S.picked && S.mode === 'auto' && !S.marks.length && !withPeople(S.scene) && S.scene !== 'now' && steady.late(-500)) {
       // 눌러 달라고 하는 대신 화면에서 찾은 선과 빈 곳으로 만들고, 그것도 없으면 건물 윤곽이나 수평선에 맞춘다
       const to = ready(a?.raw ? 0.4 : 0.55) ? 'now' : !a?.raw || !['view', 'mix', 'free'].includes(S.scene) ? '' : S.clues.top > 0.5 ? 'city' : horizonNow() ? 'land' : '';
       if (to) {
@@ -207,6 +211,7 @@ globalThis.brain = {
     S.sight = {};
     S.tapAt = null;
     forgetMade();
+    forgetKinds();
     S.mode = 'auto';
     fixed = SCENES[scene] ? scene : null;
     fresh = true;
@@ -245,7 +250,7 @@ globalThis.brain = {
   // 이번에 무엇을 살펴볼지
   plan() {
     if (S.view === 'still') {
-      asked = { scan: false, pose: true, things: true, city: true, land: true, light: false, face: false, place: true, subject: true };
+      asked = { scan: false, pose: true, things: true, city: true, land: true, light: false, face: false, place: true, subject: true, kinds: true };
       return JSON.stringify(asked);
     }
     const bright = ++turn % 3 === 0; // 빛은 세 번에 한 번만 본다
@@ -262,6 +267,8 @@ globalThis.brain = {
       place: more === 'out' || turn % 12 === 4, // 실내인지 바깥인지
       subject: turn % 6 === 1 && !S.marks.length && !withPeople(S.scene) && S.scene !== 'cafe', // 눈에 띄는 것
     };
+    // 무엇이 보이는지: 살펴보는 동안에는 자주, 구도를 정한 뒤에는 상자를 다시 맞출 만큼만
+    asked.kinds = S.scene !== 'selfie' && (S.lock ? turn % 8 === 6 : withPeople(S.scene) || S.scene === 'cafe' ? turn % 4 === 3 : turn % 2 === 1);
     // 다른 장면에서도 가끔 선과 빈 곳을 보고 새 구도를 만들어 제안한다
     asked.scan = !now && (S.aiming ? turn % 3 === 1 : turn % 6 === 3);
     // 사람 장면이 아니어도 사람이 보이면 몇 명인지 가끔 센다
@@ -293,7 +300,12 @@ globalThis.brain = {
     if (asked.count) count(q.faces || [], now);
     else if (q.faces) S.faces = faces = q.faces;
     if (q.poseDone && S.view === 'live') meet(got.body, withPeople(S.scene) ? faces : null, now);
-    if (q.things) note.things((got.things = readThings(q.things)));
+    if (q.kinds) {
+      watch(q.kinds, now);
+      note.kinds();
+      remember(tags());
+    }
+    if (q.things) note.things((got.things = [...readThings(q.things), ...eats()]));
     if (city) {
       const f = read(city, q.city[0], q.city[1], true);
       if (asked.city) got.city = f;
@@ -319,7 +331,8 @@ globalThis.brain = {
       remember(Object.keys(q.place).filter((k) => q.place[k] >= 0.35));
     }
     if (got.things) remember(got.things.filter((d) => d.score >= 0.4).map((d) => d.key));
-    if (q.subject) offer(q.subject, now);
+    if (q.subject) offer(q.subject, now, got.city || got.land);
+    if (q.kinds && !withPeople(S.scene) && S.scene !== 'cafe') settle();
     if (got.city && got.land) note.out(got.city, got.land);
     if (S.view === 'still') {
       if (fresh) {
@@ -393,6 +406,7 @@ globalThis.brain = {
   },
   // 줌이 k배 바뀌었을 때 표시한 곳도 같이 옮긴다
   zoomed(k) {
+    zoomKinds(k);
     if (S.star) Object.assign(S.star, { x: 0.5 + (S.star.x - 0.5) * k, y: 0.5 + (S.star.y - 0.5) * k, w: S.star.w * k, h: S.star.h * k, k: null });
     for (const m of [...S.marks, ...S.taps]) {
       m.x = 0.5 + (m.x - 0.5) * k;

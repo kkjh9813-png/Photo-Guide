@@ -5,7 +5,7 @@ import JavaScriptCore
 /// 한 스레드에서만 쓴다 (Guide가 지킨다)
 final class Brain {
     struct Plan: Decodable {
-        let pose: Bool, things: Bool, city: Bool, land: Bool, light: Bool, face: Bool, place: Bool, subject: Bool
+        let pose: Bool, things: Bool, city: Bool, land: Bool, light: Bool, face: Bool, place: Bool, subject: Bool, kinds: Bool
     }
     struct Shape: Decodable, Equatable { // brain/draw.js 맨 위에 설명이 있다
         let d: [Double]?, w: Double?, a: Double?, f: String?, dash: [Double]?
@@ -45,6 +45,7 @@ final class Brain {
         let draw: [Shape]
         let text: String, tip: String, scene: String, light: String
         let picked: String // 메뉴에서 직접 고른 장면. 자동이면 빈 글자
+        let title: String // 지금 안내하는 구도의 이름. 살펴보는 중이면 빈 글자
         let ok: Bool, settled: Bool, marked: Bool
         let zoom: Double
         let modes: [Mode]
@@ -61,6 +62,7 @@ final class Brain {
         var front = false, grid = true // 앞 카메라인지, 격자를 보일지
         var pose: [[Double]]?
         var things: [[Double]]?
+        var kinds: [[Double]]? // 건물, 나무, 문 … (brain/detect/kinds.js)
         var city: [Int]?
         var land: [Int]?
         var faces: [[Double]]?
@@ -96,7 +98,6 @@ final class Brain {
     /// 카드에서 고른 포즈를 카메라 화면에 보인다. 다시 고르면 끈다
     func pose(_ key: String) { _ = brain.invokeMethod("pose", withArguments: [key]) }
     func wipe() { _ = brain.invokeMethod("wipe", withArguments: []) }
-    func mode(_ key: String) { _ = brain.invokeMethod("mode", withArguments: [key]) }
     func menu() -> [Scene] { read(brain.invokeMethod("menu", withArguments: [])) ?? [] }
     func pick(_ scene: String, _ mode: String) { _ = brain.invokeMethod("pick", withArguments: [scene, mode]) }
     func zoomed(_ k: Double) { _ = brain.invokeMethod("zoomed", withArguments: [k]) }
